@@ -325,8 +325,14 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 TextField(
                   controller: limite,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Quantidade total (opcional)',
+                  decoration: InputDecoration(
+                    labelText: tipo == 'ROLETA'
+                        ? 'Limite total de prêmios da roleta (opcional)'
+                        : 'Quantidade total (opcional)',
+                    helperText: tipo == 'ROLETA'
+                        ? 'Deixe vazio para não limitar o total de prêmios.'
+                        : null,
+                    helperMaxLines: 2,
                   ),
                 ),
                 const SizedBox(height: 12),
