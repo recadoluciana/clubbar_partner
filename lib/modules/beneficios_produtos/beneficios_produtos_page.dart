@@ -86,17 +86,12 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
 
   Future<void> _nova([Map<String, dynamic>? campanha]) async {
     if (_lojaId == null || _produtos.isEmpty) return;
-    final campanhaLegadaDeRoleta = campanha?['tipo'] == 'ROLETA';
-    String tipo = campanhaLegadaDeRoleta
-        ? 'PERCENTUAL'
-        : '${campanha?['tipo'] ?? 'CORTESIA'}';
+    String tipo = '${campanha?['tipo'] ?? 'CORTESIA'}';
     int produtoId =
         int.tryParse('${campanha?['produto_id']}') ??
         int.parse('${_produtos.first['produto_id']}');
     final nome = TextEditingController(
-      text: campanhaLegadaDeRoleta
-          ? 'Promoção percentual'
-          : '${campanha?['nmcampanha'] ?? ''}',
+      text: '${campanha?['nmcampanha'] ?? ''}',
     );
     final limite = TextEditingController(
       text: campanha?['qtlimite']?.toString() ?? '',
@@ -149,6 +144,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     DropdownMenuItem(
                       value: 'CORTESIA',
                       child: Text('Cortesia'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ROLETA',
+                      child: Text('Gire a roleta'),
                     ),
                     DropdownMenuItem(
                       value: 'PERCENTUAL',
@@ -336,6 +335,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       ? 'O cliente verá o produto normal no cardápio e, abaixo dele, a oferta do pacote. A compra gera uma ficha individual para cada unidade.'
                       : tipo == 'PERCENTUAL'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
+                      : tipo == 'ROLETA'
+                      ? 'A roleta sorteia 10% ou 20% de desconto. O cliente pode girar até duas vezes por produto em 24 horas; o segundo giro substitui o primeiro prêmio.'
                       : 'O cliente poderá resgatar esta cortesia diretamente para a carteira.',
                   style: const TextStyle(fontSize: 12),
                 ),
@@ -385,7 +386,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'produto_id': produtoId,
       'tipo': tipo,
       'nmcampanha': nome.text.trim().isEmpty
-          ? (tipo == 'PERCENTUAL'
+          ? (tipo == 'ROLETA'
+                ? 'Roleta promocional'
+                : tipo == 'PERCENTUAL'
                 ? 'Promoção percentual'
                 : tipo == 'PACOTE'
                 ? 'Promoção por quantidade'
@@ -598,7 +601,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                           x['tipo'] == 'PERCENTUAL'
                               ? Icons.percent_rounded
                               : x['tipo'] == 'ROLETA'
-                              ? Icons.history_toggle_off_rounded
+                              ? Icons.casino_outlined
                               : x['tipo'] == 'PACOTE'
                               ? Icons.local_offer_outlined
                               : Icons.redeem_outlined,
@@ -608,7 +611,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                           'Produto: ${x['nmproduto'] ?? 'Produto'}\n${x['tipo'] == 'PERCENTUAL'
                               ? 'Promoção: ${x['percentual_desconto']}% OFF'
                               : x['tipo'] == 'ROLETA'
-                              ? 'Roleta descontinuada — edite para convertê-la em promoção percentual'
+                              ? 'Roleta: 10% ou 20% de desconto'
                               : x['tipo'] == 'PACOTE'
                               ? 'Promoção: ${x['qtitenspacote']} por R\$ ${x['vrpacote']}'
                               : 'Cortesia'} • ${x['resgates'] ?? 0} ${(x['tipo'] == 'CORTESIA' || x['tipo'] == 'ROLETA') ? 'resgates' : 'vendas'}\n${_descricaoPeriodo(x)}',
