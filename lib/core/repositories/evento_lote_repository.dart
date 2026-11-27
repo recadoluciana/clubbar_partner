@@ -141,7 +141,9 @@ class EventoLoteRepository {
                 'modalidade_id': item.id,
                 'nmpreco': item.nome,
                 'tipopreco': item.codigo,
-                'vrpreco': item.tipo == 'LEGAL'
+                'vrpreco': item.codigo.trim().toUpperCase() == 'CORTESIA'
+                    ? 0.0
+                    : item.tipo == 'LEGAL'
                     ? precoInteira / 2
                     : precoInteira,
                 'nrordem': item.ordem,

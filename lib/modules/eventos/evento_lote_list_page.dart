@@ -1443,8 +1443,9 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
     EventoLotePreco atual,
   ) async {
     final nome = TextEditingController(text: atual.nome);
+    final ehCortesia = atual.tipo.trim().toUpperCase() == 'CORTESIA';
     final valor = TextEditingController(
-      text: atual.valor.toStringAsFixed(2).replaceAll('.', ','),
+      text: ehCortesia ? '0,00' : atual.valor.toStringAsFixed(2).replaceAll('.', ','),
     );
     final limite = TextEditingController(
       text: atual.limiteModalidade?.toString() ?? '',
@@ -1453,7 +1454,6 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
       text: atual.minutosAposInicio?.toString() ?? '',
     );
     var travarEntrada = atual.travarEntradaAposLimite;
-    final ehCortesia = atual.tipo.toUpperCase() == 'CORTESIA';
     final salvou = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -1470,6 +1470,7 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: valor,
+                  enabled: !ehCortesia,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
