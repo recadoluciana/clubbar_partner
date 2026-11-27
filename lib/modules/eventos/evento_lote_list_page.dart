@@ -1808,7 +1808,10 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: valor,
-                  onTap: () => _selecionarPrecoZero(valor),
+                  readOnly: modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA',
+                  onTap: modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA'
+                      ? null
+                      : () => _selecionarPrecoZero(valor),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
