@@ -610,23 +610,6 @@ class _DashboardPageState extends State<DashboardPage> {
                                   icone: Icons.storefront_rounded,
                                   onTap: _abrirLojas,
                                 ),
-                                _opcao(
-                                  titulo: 'Cortesias e promoções',
-                                  subtitulo:
-                                      'Planeje cortesias e a roleta promocional sem alterar ou republicar o cardápio.',
-                                  icone: Icons.casino_outlined,
-                                  onTap: _organizacaoId == null
-                                      ? null
-                                      : () => Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                BeneficiosProdutosPage(
-                                                  organizacaoId:
-                                                      _organizacaoId!,
-                                                ),
-                                          ),
-                                        ),
-                                ),
                               ],
                             ),
                             _grupoArvore(
@@ -671,6 +654,23 @@ class _DashboardPageState extends State<DashboardPage> {
                                           _cargo == 'ADMIN'
                                       ? _abrirCardapiosEmpresa
                                       : null,
+                                ),
+                                _opcao(
+                                  titulo: 'Cortesias e promoções',
+                                  subtitulo:
+                                      'Planeje cortesias e a roleta promocional sem alterar ou republicar o cardápio.',
+                                  icone: Icons.casino_outlined,
+                                  onTap: _organizacaoId == null
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                BeneficiosProdutosPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        ),
                                 ),
                               ],
                             ),
