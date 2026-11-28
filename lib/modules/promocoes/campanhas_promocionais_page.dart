@@ -1,10 +1,14 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/storage_service.dart';
 import '../../models/loja.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
@@ -34,6 +38,57 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
   bool _push = true;
   bool _email = true;
   bool _criando = false;
+  XFile? _banner;
+  Uint8List? _bannerBytes;
+
+  Future<void> _selecionarBanner() async {
+    try {
+      final imagem = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (imagem == null) return;
+      final bytes = await imagem.readAsBytes();
+      if (bytes.length > 1024 * 1024) {
+        if (mounted)
+          AppSnackBar.aviso(
+            context,
+            'Selecione uma imagem JPG ou PNG de até 1 MB.',
+          );
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _banner = imagem;
+        _bannerBytes = bytes;
+      });
+    } catch (_) {
+      if (mounted) _erro('Não foi possível selecionar a imagem.');
+    }
+  }
+
+  Future<String?> _enviarBanner(int loja) async {
+    if (_banner == null || _bannerBytes == null) return null;
+    final token = await StorageService.getToken();
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse(
+        '${ApiConfig.baseUrl}/campanhas-promocionais/lojas/$loja/banner',
+      ),
+    );
+    if (token != null && token.isNotEmpty)
+      request.headers['Authorization'] = 'Bearer $token';
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'arquivo',
+        _bannerBytes!,
+        filename: _banner!.name,
+      ),
+    );
+    final response = await http.Response.fromStream(await request.send());
+    if (response.statusCode != 201)
+      throw Exception(
+        'Não foi possível enviar o banner. Use JPG ou PNG de até 1 MB.',
+      );
+    return (jsonDecode(response.body) as Map)['url'] as String;
+  }
 
   @override
   void initState() {
@@ -128,6 +183,8 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
       _busca.clear();
       _titulo.clear();
       _mensagem.clear();
+      _banner = null;
+      _bannerBytes = null;
       _carregando = true;
     });
     try {
@@ -205,14 +262,18 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
     }
     setState(() => _carregando = true);
     try {
+      final bannerUrl = await _enviarBanner(loja);
       final r = await ApiService.post('/campanhas-promocionais', {
         'loja_id': loja,
         'titulo': _titulo.text.trim(),
         'mensagem': _mensagem.text.trim(),
+        'url_banner': bannerUrl,
       });
       if (r.statusCode != 201) throw Exception();
       _titulo.clear();
       _mensagem.clear();
+      _banner = null;
+      _bannerBytes = null;
       await _carregar();
       if (mounted) {
         setState(() => _criando = false);
@@ -221,8 +282,13 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
           'Rascunho salvo. Nenhuma mensagem foi enviada.',
         );
       }
-    } catch (_) {
-      if (mounted) _erro('Não foi possível salvar a campanha.');
+    } catch (e) {
+      if (mounted)
+        _erro(
+          e.toString().contains('banner')
+              ? e.toString().replaceFirst('Exception: ', '')
+              : 'Não foi possível salvar a campanha.',
+        );
     } finally {
       if (mounted) setState(() => _carregando = false);
     }
@@ -393,6 +459,17 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
+          if (_bannerBytes != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                _bannerBytes!,
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(
             _mensagem.text.trim().isEmpty
                 ? 'A mensagem aparecerá aqui.'
@@ -404,6 +481,46 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
       ),
     ),
   );
+
+  void _mostrarPreview({Map? campanha}) {
+    final titulo = campanha == null
+        ? _titulo.text.trim()
+        : '${campanha['titulo'] ?? ''}';
+    final mensagem = campanha == null
+        ? _mensagem.text.trim()
+        : '${campanha['mensagem'] ?? ''}';
+    final url = campanha?['url_banner']?.toString();
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(titulo.isEmpty ? 'Título da campanha' : titulo),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (campanha == null && _bannerBytes != null)
+                Image.memory(_bannerBytes!, fit: BoxFit.contain)
+              else if (url != null && url.isNotEmpty)
+                Image.network(
+                  ApiConfig.buildUrl(url),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Text('Imagem indisponível'),
+                ),
+              const SizedBox(height: 12),
+              Text(mensagem.isEmpty ? 'A mensagem aparecerá aqui.' : mensagem),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -460,6 +577,24 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                                 ),
                                 onChanged: (_) => setState(() {}),
                               ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: _selecionarBanner,
+                                icon: const Icon(Icons.image_outlined),
+                                label: Text(
+                                  _banner == null
+                                      ? 'Selecionar banner'
+                                      : 'Alterar banner',
+                                ),
+                              ),
+                              if (_banner != null)
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _banner = null;
+                                    _bannerBytes = null;
+                                  }),
+                                  child: const Text('Remover banner'),
+                                ),
                               const SizedBox(height: 12),
                               TextField(
                                 controller: _mensagem,
@@ -518,6 +653,12 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                               const SizedBox(height: 12),
                               _preview(),
                               const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () => _mostrarPreview(),
+                                icon: const Icon(Icons.preview_outlined),
+                                label: const Text('Visualizar campanha'),
+                              ),
+                              const SizedBox(height: 12),
                               FilledButton(
                                 onPressed: _salvar,
                                 child: const Text('Salvar rascunho'),
@@ -565,6 +706,7 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                               ))
                                 CampanhaCard(
                                   campanha: c as Map,
+                                  onPreview: () => _mostrarPreview(campanha: c),
                                   onAcao: c['status'] == 'RASCUNHO'
                                       ? () => _enviar(c)
                                       : () => _resultado(c),
