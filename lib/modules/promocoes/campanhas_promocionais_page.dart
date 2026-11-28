@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../models/loja.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
+import 'resultado_campanha_dialog.dart';
 
 class CampanhasPromocionaisPage extends StatefulWidget {
   const CampanhasPromocionaisPage({super.key, required this.organizacaoId});
@@ -354,64 +355,10 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
       );
       if (r.statusCode != 200) throw Exception();
       final dados = jsonDecode(r.body) as Map<String, dynamic>;
-      final entregas = Map<String, dynamic>.from(dados['entregas'] as Map);
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Resultado da campanha'),
-          content: SizedBox(
-            width: 520,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Situação: ${dados['status']}'),
-                  const SizedBox(height: 12),
-                  ...entregas.entries.map((e) => Text('${e.key}: ${e.value}')),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Destinatários',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  if (dados['destinatarios'] is! List)
-                    const Text(
-                      'Atualize a API para consultar os destinatários.',
-                    )
-                  else if ((dados['destinatarios'] as List).isEmpty)
-                    const Text(
-                      'Não há destinatários registrados para esta campanha.',
-                    )
-                  else
-                    for (final destinatario in dados['destinatarios'] as List)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('${destinatario['nome']}'),
-                        subtitle: Text(
-                          [
-                            if (destinatario['email'] != null)
-                              '${destinatario['email']}',
-                            for (final envio in destinatario['envios'] as List)
-                              '${envio['canal'] == 'push' ? 'Notificação' : 'E-mail'}: ${envio['status']}${envio['clicado_em'] != null ? (envio['canal'] == 'push' ? ' • Clicou na notificação' : ' • Clicou no link') : ''}',
-                          ].join('\n'),
-                        ),
-                      ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Enviado significa que o provedor aceitou a solicitação; não confirma a entrega ou a leitura.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
-            ),
-          ],
-        ),
+        builder: (context) => ResultadoCampanhaDialog(dados: dados),
       );
     } catch (_) {
       if (mounted) _erro('Não foi possível consultar o resultado.');
