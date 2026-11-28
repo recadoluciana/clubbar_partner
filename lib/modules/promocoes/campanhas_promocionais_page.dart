@@ -9,6 +9,7 @@ import '../../models/loja.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import 'resultado_campanha_dialog.dart';
+import 'campanha_card.dart';
 
 class CampanhasPromocionaisPage extends StatefulWidget {
   const CampanhasPromocionaisPage({super.key, required this.organizacaoId});
@@ -554,23 +555,11 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                                     .toLowerCase()
                                     .contains(_busca.text.trim().toLowerCase()),
                               ))
-                                Card(
-                                  child: ListTile(
-                                    title: Text('${c['titulo']}'),
-                                    subtitle: Text(
-                                      '${c['mensagem']}\n${c['status']}',
-                                    ),
-                                    trailing: c['status'] == 'RASCUNHO'
-                                        ? TextButton(
-                                            onPressed: () => _enviar(c as Map),
-                                            child: const Text('Enviar'),
-                                          )
-                                        : TextButton(
-                                            onPressed: () =>
-                                                _resultado(c as Map),
-                                            child: const Text('Resultado'),
-                                          ),
-                                  ),
+                                CampanhaCard(
+                                  campanha: c as Map,
+                                  onAcao: c['status'] == 'RASCUNHO'
+                                      ? () => _enviar(c)
+                                      : () => _resultado(c),
                                 ),
                             ],
                           ],
