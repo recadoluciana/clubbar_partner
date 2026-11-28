@@ -327,10 +327,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: tipo == 'ROLETA'
-                        ? 'Limite total de prêmios da roleta (opcional)'
+                        ? 'Limite de prêmios utilizados (opcional)'
                         : 'Quantidade total (opcional)',
                     helperText: tipo == 'ROLETA'
-                        ? 'Deixe vazio para não limitar o total de prêmios.'
+                        ? 'São contados os prêmios com pagamento confirmado. Deixe vazio para não limitar.'
                         : null,
                     helperMaxLines: 2,
                   ),
@@ -342,7 +342,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       : tipo == 'PERCENTUAL'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
                       : tipo == 'ROLETA'
-                      ? 'A roleta sorteia 10% ou 20% de desconto. O cliente pode girar até duas vezes por produto em 24 horas; o segundo giro substitui o primeiro prêmio.'
+                      ? 'A roleta sorteia 10% ou 20% uma vez por produto em cada pedido. O cliente recebe a promoção mais vantajosa.'
                       : 'O cliente poderá resgatar esta cortesia diretamente para a carteira.',
                   style: const TextStyle(fontSize: 12),
                 ),
