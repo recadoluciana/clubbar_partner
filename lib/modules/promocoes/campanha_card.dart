@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 class CampanhaCard extends StatelessWidget {
-  const CampanhaCard({super.key, required this.campanha, required this.onAcao});
+  const CampanhaCard({
+    super.key,
+    required this.campanha,
+    required this.onAcao,
+    this.onPreview,
+  });
 
   final Map campanha;
   final VoidCallback onAcao;
+  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -51,11 +57,21 @@ class CampanhaCard extends StatelessWidget {
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
-              child: OutlinedButton(
-                onPressed: onAcao,
-                child: Text(
-                  status == 'RASCUNHO' ? 'Enviar' : 'Verificar resultado',
-                ),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  if (status == 'RASCUNHO' && onPreview != null)
+                    TextButton(
+                      onPressed: onPreview,
+                      child: const Text('Visualizar'),
+                    ),
+                  OutlinedButton(
+                    onPressed: onAcao,
+                    child: Text(
+                      status == 'RASCUNHO' ? 'Enviar' : 'Verificar resultado',
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
