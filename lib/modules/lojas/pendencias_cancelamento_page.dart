@@ -6,6 +6,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/horario_brasil.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../models/loja.dart';
 
 class PendenciasCancelamentoPage extends StatefulWidget {
@@ -40,11 +41,7 @@ class _PendenciasCancelamentoPageState
       if (mounted) setState(() => pendencias = lista);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível atualizar as pendências.'),
-          ),
-        );
+        AppSnackBar.erro(context, 'Não foi possível atualizar as pendências.');
       }
     } finally {
       if (mounted) setState(() => _carregando = false);

@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
+import '../../core/widgets/app_snackbar.dart';
 import 'download_csv.dart';
 
 class RelatorioSplitPage extends StatefulWidget {
@@ -218,9 +219,7 @@ class _RelatorioSplitPageState extends State<RelatorioSplitPage> {
       'relatorio_split_clubbar.csv',
       'text/csv',
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Download disponível na versão web.')),
-      );
+      AppSnackBar.aviso(context, 'Download disponível na versão web.');
     }
   }
 
@@ -231,9 +230,7 @@ class _RelatorioSplitPageState extends State<RelatorioSplitPage> {
       'relatorio_split_clubbar.json',
       'application/json',
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Download disponível na versão web.')),
-      );
+      AppSnackBar.aviso(context, 'Download disponível na versão web.');
     }
   }
 

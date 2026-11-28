@@ -71,8 +71,8 @@ class AppSnackBar {
     _mostrar(
       context,
       mensagem,
-      Colors.amber.shade700,
-      Colors.black,
+      Colors.orange.shade800,
+      Colors.white,
       Icons.warning_amber_rounded,
     );
   }
