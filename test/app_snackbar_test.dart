@@ -1,7 +1,49 @@
 import 'package:clubbar_partner/core/widgets/app_snackbar.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
 void main() {
+  testWidgets('mostra sucesso, advertência e erro nas cores previstas', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => AppSnackBar.sucesso(context, 'Salvo'),
+                  child: const Text('sucesso'),
+                ),
+                TextButton(
+                  onPressed: () => AppSnackBar.aviso(context, 'Atenção'),
+                  child: const Text('aviso'),
+                ),
+                TextButton(
+                  onPressed: () => AppSnackBar.erro(context, 'Falhou'),
+                  child: const Text('erro'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final (botao, cor, mensagem) in [
+      ('sucesso', Colors.green.shade700, 'Salvo'),
+      ('aviso', Colors.orange.shade800, 'Atenção'),
+      ('erro', Colors.red.shade700, 'Falhou'),
+    ]) {
+      await tester.tap(find.text(botao));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        cor,
+      );
+      expect(find.text(mensagem), findsOneWidget);
+    }
+  });
   group('AppSnackBar.mensagemSegura', () {
     test('preserva mensagem clara de regra de negócio', () {
       expect(

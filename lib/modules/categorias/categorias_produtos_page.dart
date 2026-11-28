@@ -251,9 +251,7 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
     try {
       _resposta(await ApiService.delete('$_rota/${categoria['categoria_id']}'));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Categoria apagada com sucesso.')),
-      );
+      AppSnackBar.sucesso(context, 'Categoria apagada com sucesso.');
       await _carregar();
     } catch (e) {
       _mostrarErro(e);

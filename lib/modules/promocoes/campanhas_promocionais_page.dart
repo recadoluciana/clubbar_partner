@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../models/loja.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
+import '../../core/widgets/app_snackbar.dart';
 import 'resultado_campanha_dialog.dart';
 import 'campanha_card.dart';
 
@@ -104,9 +105,7 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
     });
   }
 
-  void _erro(String texto) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(texto)));
+  void _erro(String texto) => AppSnackBar.erro(context, texto);
 
   Future<void> _carregar() async {
     final loja = _loja;
@@ -198,7 +197,10 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
     if (loja == null ||
         _titulo.text.trim().isEmpty ||
         _mensagem.text.trim().isEmpty) {
-      _erro('Informe o estabelecimento, o título e a mensagem.');
+      AppSnackBar.aviso(
+        context,
+        'Informe o estabelecimento, o título e a mensagem.',
+      );
       return;
     }
     setState(() => _carregando = true);
@@ -214,7 +216,10 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
       await _carregar();
       if (mounted) {
         setState(() => _criando = false);
-        _erro('Rascunho salvo. Nenhuma mensagem foi enviada.');
+        AppSnackBar.sucesso(
+          context,
+          'Rascunho salvo. Nenhuma mensagem foi enviada.',
+        );
       }
     } catch (_) {
       if (mounted) _erro('Não foi possível salvar a campanha.');
@@ -340,7 +345,10 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
       }
       await _carregar();
       if (mounted) {
-        _erro('Envio iniciado para ${dados['destinatarios']} destino(s).');
+        AppSnackBar.sucesso(
+          context,
+          'Envio iniciado para ${dados['destinatarios']} destino(s).',
+        );
       }
     } catch (e) {
       if (mounted) _erro(e.toString().replaceFirst('Exception: ', ''));
