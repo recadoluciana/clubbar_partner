@@ -342,7 +342,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       : tipo == 'PERCENTUAL'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
                       : tipo == 'ROLETA'
-                      ? 'A roleta sorteia 10% ou 20% uma vez por produto em cada pedido. O cliente recebe a promoção mais vantajosa.'
+                      ? 'No carrinho, a roleta sorteia 0%, 10% ou 20% por produto. O cliente pode girar novamente e recebe a promoção mais vantajosa.'
                       : 'O cliente poderá resgatar esta cortesia diretamente para a carteira.',
                   style: const TextStyle(fontSize: 12),
                 ),
