@@ -342,7 +342,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       : tipo == 'PERCENTUAL'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
                       : tipo == 'ROLETA'
-                      ? 'No carrinho, a roleta sorteia 0%, 10% ou 20% por produto. O cliente pode girar novamente e recebe a promoção mais vantajosa.'
+                      ? 'No cardápio, o cliente gira a roleta do produto e confirma antes de adicionar uma unidade com o desconto sorteado de 0%, 10% ou 20%.'
                       : 'O cliente poderá resgatar esta cortesia diretamente para a carteira.',
                   style: const TextStyle(fontSize: 12),
                 ),
@@ -617,7 +617,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                           'Produto: ${x['nmproduto'] ?? 'Produto'}\n${x['tipo'] == 'PERCENTUAL'
                               ? 'Promoção: ${x['percentual_desconto']}% OFF'
                               : x['tipo'] == 'ROLETA'
-                              ? 'Roleta: 10% ou 20% de desconto'
+                              ? 'Roleta: 0%, 10% ou 20% de desconto'
                               : x['tipo'] == 'PACOTE'
                               ? 'Promoção: ${x['qtitenspacote']} por R\$ ${x['vrpacote']}'
                               : 'Cortesia'} • ${x['resgates'] ?? 0} ${(x['tipo'] == 'CORTESIA' || x['tipo'] == 'ROLETA') ? 'resgates' : 'vendas'}\n${_descricaoPeriodo(x)}',
