@@ -11,4 +11,16 @@ void main() {
     });
     expect(compra.dataCompra, DateTime(2026, 11, 15, 21, 53, 57));
   });
+
+  test('mantém o horário de retirada informado em Brasília', () {
+    final compra = CompraProduto.fromJson({
+      'itvenda_id': 108,
+      'venda_id': 89,
+      'quantidade': 1,
+      'dtcompra': '2026-11-29T02:11:35-03:00',
+      'retirado': true,
+      'dtretirada': '2026-11-29T20:32:05-03:00',
+    });
+    expect(compra.dataRetirada, DateTime(2026, 11, 29, 20, 32, 5));
+  });
 }

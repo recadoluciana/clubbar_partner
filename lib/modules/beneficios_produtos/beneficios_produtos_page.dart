@@ -7,6 +7,7 @@ import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../core/utils/text_normalizer.dart';
+import '../../core/utils/horario_brasil.dart';
 import '../../models/loja.dart';
 
 class BeneficiosProdutosPage extends StatefulWidget {
@@ -29,7 +30,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   DateTime? _dataCampanha(dynamic valor) {
     final texto = '${valor ?? ''}'.trim();
     if (texto.isEmpty) return null;
-    return DateTime.tryParse(texto)?.toLocal();
+    return HorarioBrasil.deTextoBrasil(texto);
   }
 
   bool _campanhaEstaAtivaAgora(Map<String, dynamic> campanha) {
@@ -37,7 +38,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     final statusPeriodo = '${campanha['status_periodo'] ?? ''}'
         .trim()
         .toUpperCase();
-    final agora = DateTime.now();
+    final agora = HorarioBrasil.agora();
     final inicio = _dataCampanha(campanha['dthrinicio']);
     final fim = _dataCampanha(campanha['dthrfim']);
     final restantes = num.tryParse('${campanha['restantes'] ?? ''}');
@@ -105,12 +106,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     final percentualDesconto = TextEditingController(
       text: campanha?['percentual_desconto']?.toString() ?? '',
     );
-    DateTime inicio =
-        DateTime.tryParse('${campanha?['dthrinicio'] ?? ''}')?.toLocal() ??
-        DateTime.now();
+    DateTime inicio = HorarioBrasil.deTextoBrasil(campanha?['dthrinicio']) ??
+        HorarioBrasil.agora();
     DateTime? fim = campanha?['dthrfim'] == null
         ? null
-        : DateTime.tryParse('${campanha?['dthrfim']}')?.toLocal();
+        : HorarioBrasil.deTextoBrasil(campanha?['dthrfim']);
     bool possuiFim = fim != null;
 
     String formatarDataHora(DateTime data) {
@@ -470,7 +470,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
 
   String _descricaoPeriodo(Map<String, dynamic> campanha) {
     DateTime? converter(dynamic valor) =>
-        valor == null ? null : DateTime.tryParse('$valor')?.toLocal();
+        HorarioBrasil.deTextoBrasil(valor);
     String formatar(DateTime data) {
       String doisDigitos(int valor) => valor.toString().padLeft(2, '0');
       return '${doisDigitos(data.day)}/${doisDigitos(data.month)}/${data.year} '
