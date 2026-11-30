@@ -23,4 +23,12 @@ void main() {
     });
     expect(compra.dataRetirada, DateTime(2026, 11, 29, 20, 32, 5));
   });
+
+  test('a data do banco não muda ao virar o dia', () {
+    final compra = CompraProduto.fromJson({
+      'itvenda_id': 1, 'venda_id': 1, 'quantidade': 1,
+      'dtcompra': '2026-11-30T00:05:00-03:00',
+    });
+    expect(compra.dataCompra, DateTime(2026, 11, 30, 0, 5));
+  });
 }
