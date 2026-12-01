@@ -39,6 +39,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   bool _carregando = true;
   _FiltroCampanhas _filtro = _FiltroCampanhas.ativas;
   Timer? _relogio;
+  final Set<int> _alterandoSituacao = {};
 
   bool _campanhaEstaAtivaAgora(Map<String, dynamic> campanha) =>
       campanhaAtivaNoHorario(campanha, HorarioBrasil.agora());
@@ -74,7 +75,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       );
       if (_lojaId != null) {
         final r = await ApiService.get(
-          '/beneficios-produtos/lojas/$_lojaId?organizacao_id=${widget.organizacaoId}',
+          '/beneficios-produtos/lojas/$_lojaId?organizacao_id=${widget.organizacaoId}&incluir_inativas=true',
         );
         if (r.statusCode == 200) {
           _campanhas = (jsonDecode(r.body) as List)
@@ -505,7 +506,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           ? double.tryParse(valorPacote.text.trim().replaceAll(',', '.'))
           : null,
       'percentual_desconto': tipo == 'PERCENTUAL' ? percentual : null,
-      'situacao': 'ATIVA',
+      'situacao': campanha?['situacao'] ?? 'ATIVA',
     };
     final r = campanha == null
         ? await ApiService.post('/beneficios-produtos', dados)
@@ -529,6 +530,29 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
               'Não foi possível salvar.',
         );
       }
+    }
+  }
+
+  Future<void> _alterarSituacao(Map<String, dynamic> campanha) async {
+    final id = int.parse('${campanha['campanha_id']}');
+    final habilitada = '${campanha['situacao'] ?? 'ATIVA'}'.toUpperCase() == 'ATIVA';
+    setState(() => _alterandoSituacao.add(id));
+    try {
+      final r = await ApiService.patch(
+        '/beneficios-produtos/$id/situacao',
+        body: {'situacao': habilitada ? 'INATIVA' : 'ATIVA'},
+      );
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        await _carregar();
+        if (mounted) AppSnackBar.sucesso(context, habilitada ? 'Campanha inativada.' : 'Campanha ativada.');
+      } else if (mounted) {
+        final dados = jsonDecode(r.body);
+        AppSnackBar.erro(context, dados['detail']?.toString() ?? 'Não foi possível alterar a campanha.');
+      }
+    } catch (_) {
+      if (mounted) AppSnackBar.erro(context, 'Não foi possível alterar a campanha.');
+    } finally {
+      if (mounted) setState(() => _alterandoSituacao.remove(id));
     }
   }
 
@@ -745,6 +769,18 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                             Text(
                               '${x['restantes'] ?? '∞'}\nrestantes',
                               textAlign: TextAlign.right,
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                '${x['situacao'] ?? 'ATIVA'}'.toUpperCase() == 'ATIVA'
+                                    ? Icons.toggle_on : Icons.toggle_off_outlined,
+                                color: '${x['situacao'] ?? 'ATIVA'}'.toUpperCase() == 'ATIVA'
+                                    ? Colors.green : Colors.red,
+                              ),
+                              tooltip: '${x['situacao'] ?? 'ATIVA'}'.toUpperCase() == 'ATIVA'
+                                  ? 'Inativar campanha' : 'Ativar campanha',
+                              onPressed: _alterandoSituacao.contains(int.tryParse('${x['campanha_id']}'))
+                                  ? null : () => _alterarSituacao(x),
                             ),
                             IconButton(
                               icon: const Icon(Icons.edit_outlined),
