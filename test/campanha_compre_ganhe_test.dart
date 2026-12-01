@@ -41,7 +41,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Compre e ganhe').last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('entrega do brinde serão disponibilizadas posteriormente'), findsOneWidget);
+      expect(find.textContaining('O conjunto permanece vinculado no carrinho'), findsOneWidget);
       await tester.tap(find.text('Selecione o brinde'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chaveiro'));
