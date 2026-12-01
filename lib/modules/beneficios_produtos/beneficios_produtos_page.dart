@@ -406,7 +406,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 const SizedBox(height: 12),
                 Text(
                   tipo == 'COMPRE_GANHE'
-                      ? 'Cadastro da campanha: a exibição no cardápio e a entrega do brinde serão disponibilizadas posteriormente.'
+                      ? 'Ao comprar o produto da campanha, o cliente recebe uma unidade do brinde. O conjunto permanece vinculado no carrinho.'
                       : tipo == 'PACOTE'
                       ? 'O cliente verá o produto normal no cardápio e, abaixo dele, a oferta do pacote. A compra gera uma ficha individual para cada unidade.'
                       : tipo == 'PERCENTUAL'
@@ -736,7 +736,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                               : x['tipo'] == 'PACOTE'
                               ? 'Promoção: ${x['qtitenspacote']} por R\$ ${x['vrpacote']}'
                               : x['tipo'] == 'COMPRE_GANHE'
-                              ? 'Compre 1 e ganhe 1: ${x['nmproduto_brinde'] ?? 'Produto'} (ainda não disponível no cardápio)'
+                              ? 'Compre 1 e ganhe 1: ${x['nmproduto_brinde'] ?? 'Produto'}'
                               : 'Cortesia'}${x['tipo'] == 'COMPRE_GANHE' ? '' : ' • ${x['resgates'] ?? 0} ${(x['tipo'] == 'CORTESIA' || x['tipo'] == 'ROLETA') ? 'resgates' : 'vendas'}'}\n${_descricaoPeriodo(x)}',
                         ),
                         trailing: Row(
