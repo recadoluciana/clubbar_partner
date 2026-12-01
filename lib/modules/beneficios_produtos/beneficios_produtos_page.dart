@@ -95,6 +95,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     int produtoId =
         int.tryParse('${campanha?['produto_id']}') ??
         int.parse('${_produtos.first['produto_id']}');
+    int? produtoBrindeId = int.tryParse('${campanha?['produto_brinde_id']}');
     final nome = TextEditingController(
       text: '${campanha?['nmcampanha'] ?? ''}',
     );
@@ -165,13 +166,17 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       value: 'PACOTE',
                       child: Text('Promoção por quantidade'),
                     ),
+                    DropdownMenuItem(
+                      value: 'COMPRE_GANHE',
+                      child: Text('Compre e ganhe'),
+                    ),
                   ],
                   onChanged: (v) => atualizar(() => tipo = v!),
                 ),
                 const SizedBox(height: 12),
                 Semantics(
                   button: true,
-                  label: 'Selecione o produto',
+                  label: tipo == 'COMPRE_GANHE' ? 'Produto comprado' : 'Selecione o produto',
                   child: InkWell(
                     borderRadius: BorderRadius.circular(4),
                     onTap: () async {
@@ -190,9 +195,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       });
                     },
                     child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Selecione o produto',
-                        suffixIcon: Icon(Icons.search_rounded),
+                      decoration: InputDecoration(
+                        labelText: tipo == 'COMPRE_GANHE' ? 'Produto comprado' : 'Selecione o produto',
+                        suffixIcon: const Icon(Icons.search_rounded),
                       ),
                       child: Text(
                         nomeProdutoSelecionado(),
@@ -201,6 +206,43 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     ),
                   ),
                 ),
+                if (tipo == 'COMPRE_GANHE') ...[
+                  const SizedBox(height: 12),
+                  Semantics(
+                    button: true,
+                    label: 'Produto do brinde',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () async {
+                        final selecionado = await Navigator.of(context)
+                            .push<Map<String, dynamic>>(
+                          MaterialPageRoute(
+                            builder: (_) => _SelecionarProdutoPage(
+                              produtos: _produtos,
+                              produtoIdSelecionado: produtoBrindeId ?? -1,
+                            ),
+                          ),
+                        );
+                        if (selecionado == null) return;
+                        atualizar(() {
+                          produtoBrindeId = int.parse('${selecionado['produto_id']}');
+                        });
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Produto do brinde',
+                          suffixIcon: Icon(Icons.search_rounded),
+                        ),
+                        child: Text(
+                          _produtos.where((p) => int.tryParse('${p['produto_id']}') == produtoBrindeId)
+                              .map((p) => '${p['nmproduto']}')
+                              .firstOrNull ?? 'Selecione o brinde',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: nome,
@@ -292,7 +334,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  SwitchListTile.adaptive(
+                  if (tipo != 'COMPRE_GANHE') SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Mostrar término no cardápio'),
                     subtitle: const Text('Exibe a data e a hora de término da campanha no produto.'),
@@ -363,7 +405,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  tipo == 'PACOTE'
+                  tipo == 'COMPRE_GANHE'
+                      ? 'Cadastro da campanha: a exibição no cardápio e a entrega do brinde serão disponibilizadas posteriormente.'
+                      : tipo == 'PACOTE'
                       ? 'O cliente verá o produto normal no cardápio e, abaixo dele, a oferta do pacote. A compra gera uma ficha individual para cada unidade.'
                       : tipo == 'PERCENTUAL'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
@@ -382,7 +426,13 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.pop(c, true),
+              onPressed: () {
+                if (tipo == 'COMPRE_GANHE' && produtoBrindeId == null) {
+                  AppSnackBar.erro(context, 'Selecione o produto do brinde.');
+                  return;
+                }
+                Navigator.pop(c, true);
+              },
               child: const Text('Salvar'),
             ),
           ],
@@ -397,6 +447,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           'O fim da campanha deve ser posterior ao início.',
         );
       }
+      return;
+    }
+    if (tipo == 'COMPRE_GANHE' && produtoBrindeId == null) {
+      if (mounted) AppSnackBar.erro(context, 'Selecione o produto do brinde.');
       return;
     }
     final textoValidade = validadeTicket.text.trim();
@@ -426,8 +480,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'loja_id': _lojaId,
       'produto_id': produtoId,
       'tipo': tipo,
+      'produto_brinde_id': tipo == 'COMPRE_GANHE' ? produtoBrindeId : null,
       'nmcampanha': nome.text.trim().isEmpty
-          ? (tipo == 'ROLETA'
+          ? (tipo == 'COMPRE_GANHE'
+                ? 'Compre e ganhe'
+                : tipo == 'ROLETA'
                 ? 'Roleta promocional'
                 : tipo == 'PERCENTUAL'
                 ? 'Promoção percentual'
@@ -678,7 +735,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                               ? 'Roleta: 0%, 10% ou 20% de desconto'
                               : x['tipo'] == 'PACOTE'
                               ? 'Promoção: ${x['qtitenspacote']} por R\$ ${x['vrpacote']}'
-                              : 'Cortesia'} • ${x['resgates'] ?? 0} ${(x['tipo'] == 'CORTESIA' || x['tipo'] == 'ROLETA') ? 'resgates' : 'vendas'}\n${_descricaoPeriodo(x)}',
+                              : x['tipo'] == 'COMPRE_GANHE'
+                              ? 'Compre 1 e ganhe 1: ${x['nmproduto_brinde'] ?? 'Produto'} (ainda não disponível no cardápio)'
+                              : 'Cortesia'}${x['tipo'] == 'COMPRE_GANHE' ? '' : ' • ${x['resgates'] ?? 0} ${(x['tipo'] == 'CORTESIA' || x['tipo'] == 'ROLETA') ? 'resgates' : 'vendas'}'}\n${_descricaoPeriodo(x)}',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
