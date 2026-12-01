@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/repositories/cardapio_repository.dart';
 import '../../core/repositories/loja_repository.dart';
@@ -17,6 +18,17 @@ class BeneficiosProdutosPage extends StatefulWidget {
   State<BeneficiosProdutosPage> createState() => _BeneficiosProdutosPageState();
 }
 
+enum _FiltroCampanhas { ativas, inativas, todas }
+
+bool campanhaAtivaNoHorario(Map<String, dynamic> campanha, DateTime agora) {
+  final situacao = '${campanha['situacao'] ?? ''}'.trim().toUpperCase();
+  final inicio = HorarioBrasil.deTextoBrasil(campanha['dthrinicio']);
+  final fim = HorarioBrasil.deTextoBrasil(campanha['dthrfim']);
+  return (situacao.isEmpty || situacao == 'ATIVA') &&
+      (inicio == null || !agora.isBefore(inicio)) &&
+      (fim == null || !agora.isAfter(fim));
+}
+
 class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   final _lojasRepo = LojaRepository();
   final _produtosRepo = CardapioRepository();
@@ -25,39 +37,31 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   List<Map<String, dynamic>> _campanhas = const [];
   int? _lojaId;
   bool _carregando = true;
-  bool _mostrarSomenteAtivas = false;
+  _FiltroCampanhas _filtro = _FiltroCampanhas.ativas;
+  Timer? _relogio;
 
-  DateTime? _dataCampanha(dynamic valor) {
-    final texto = '${valor ?? ''}'.trim();
-    if (texto.isEmpty) return null;
-    return HorarioBrasil.deTextoBrasil(texto);
-  }
+  bool _campanhaEstaAtivaAgora(Map<String, dynamic> campanha) =>
+      campanhaAtivaNoHorario(campanha, HorarioBrasil.agora());
 
-  bool _campanhaEstaAtivaAgora(Map<String, dynamic> campanha) {
-    final situacao = '${campanha['situacao'] ?? ''}'.trim().toUpperCase();
-    final statusPeriodo = '${campanha['status_periodo'] ?? ''}'
-        .trim()
-        .toUpperCase();
-    final agora = HorarioBrasil.agora();
-    final inicio = _dataCampanha(campanha['dthrinicio']);
-    final fim = _dataCampanha(campanha['dthrfim']);
-    final restantes = num.tryParse('${campanha['restantes'] ?? ''}');
-
-    return (situacao.isEmpty || situacao == 'ATIVA') &&
-        (statusPeriodo.isEmpty || statusPeriodo == 'ATIVA') &&
-        (inicio == null || !agora.isBefore(inicio)) &&
-        (fim == null || !agora.isAfter(fim)) &&
-        (restantes == null || restantes > 0);
-  }
-
-  List<Map<String, dynamic>> get _campanhasExibidas => _mostrarSomenteAtivas
-      ? _campanhas.where(_campanhaEstaAtivaAgora).toList()
-      : _campanhas;
+  List<Map<String, dynamic>> get _campanhasExibidas => _campanhas.where((campanha) {
+    if (_filtro == _FiltroCampanhas.todas) return true;
+    final ativa = _campanhaEstaAtivaAgora(campanha);
+    return _filtro == _FiltroCampanhas.ativas ? ativa : !ativa;
+  }).toList();
 
   @override
   void initState() {
     super.initState();
+    _relogio = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
     _carregar();
+  }
+
+  @override
+  void dispose() {
+    _relogio?.cancel();
+    super.dispose();
   }
 
   Future<void> _carregar() async {
@@ -502,22 +506,19 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
 
     final inicio = converter(campanha['dthrinicio']);
     final fim = converter(campanha['dthrfim']);
-    switch ('${campanha['status_periodo'] ?? ''}') {
-      case 'AGENDADA':
-        return inicio == null
-            ? 'Campanha agendada'
-            : 'Agendada para ${formatar(inicio)}';
-      case 'ENCERRADA':
-        return fim == null
-            ? 'Campanha encerrada'
-            : 'Encerrada em ${formatar(fim)}';
-      case 'INATIVA':
-        return 'Campanha inativa';
-      default:
-        return fim == null
-            ? 'Ativa sem prazo final'
-            : 'Ativa até ${formatar(fim)}';
+    final agora = HorarioBrasil.agora();
+    if ('${campanha['situacao'] ?? ''}'.toUpperCase() == 'INATIVA') {
+      return 'Campanha inativa';
     }
+    if (inicio != null && agora.isBefore(inicio)) {
+      return 'Agendada para ${formatar(inicio)}';
+    }
+    if (fim != null && agora.isAfter(fim)) {
+      return 'Encerrada em ${formatar(fim)}';
+    }
+    return fim == null
+        ? 'Ativa sem prazo final'
+        : 'Ativa até ${formatar(fim)}';
   }
 
   @override
@@ -585,12 +586,16 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                           ),
                         ),
                       ),
-                      FilterChip(
-                        avatar: const Icon(Icons.bolt_rounded, size: 18),
-                        label: const Text('Ativas agora'),
-                        selected: _mostrarSomenteAtivas,
-                        onSelected: (valor) =>
-                            setState(() => _mostrarSomenteAtivas = valor),
+                      DropdownButton<_FiltroCampanhas>(
+                        value: _filtro,
+                        items: const [
+                          DropdownMenuItem(value: _FiltroCampanhas.ativas, child: Text('Ativas')),
+                          DropdownMenuItem(value: _FiltroCampanhas.inativas, child: Text('Inativas')),
+                          DropdownMenuItem(value: _FiltroCampanhas.todas, child: Text('Todas')),
+                        ],
+                        onChanged: (valor) {
+                          if (valor != null) setState(() => _filtro = valor);
+                        },
                       ),
                     ],
                   ),
@@ -610,9 +615,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          _mostrarSomenteAtivas
-                              ? 'Não há campanhas ativas neste momento.'
-                              : 'Não há campanhas cadastradas para este estabelecimento.',
+                          switch (_filtro) {
+                            _FiltroCampanhas.ativas => 'Não há campanhas ativas neste momento.',
+                            _FiltroCampanhas.inativas => 'Não há campanhas inativas neste momento.',
+                            _FiltroCampanhas.todas => 'Não há campanhas cadastradas para este estabelecimento.',
+                          },
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -635,7 +642,25 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                               ? Icons.local_offer_outlined
                               : Icons.redeem_outlined,
                         ),
-                        title: Text('${x['nmcampanha']}'),
+                        title: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text('${x['nmcampanha']}'),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _campanhaEstaAtivaAgora(x) ? const Color(0xFFE4F4E8) : const Color(0xFFFDE8E8),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _campanhaEstaAtivaAgora(x) ? 'Ativa' : 'Inativa',
+                                style: TextStyle(color: _campanhaEstaAtivaAgora(x) ? const Color(0xFF18833D) : const Color(0xFFC62828), fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
                         subtitle: Text(
                           'Produto: ${x['nmproduto'] ?? 'Produto'}\n${x['tipo'] == 'PERCENTUAL'
                               ? 'Promoção: ${x['percentual_desconto']}% OFF'
