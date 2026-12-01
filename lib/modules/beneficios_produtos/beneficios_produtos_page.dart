@@ -97,6 +97,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     final limite = TextEditingController(
       text: campanha?['qtlimite']?.toString() ?? '',
     );
+    final validadeTicket = TextEditingController(
+      text: campanha?['validade_ticket_dias']?.toString() ?? '',
+    );
     final quantidadePacote = TextEditingController(
       text: campanha?['qtitenspacote']?.toString() ?? '',
     );
@@ -336,6 +339,16 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                TextField(
+                  controller: validadeTicket,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Validade do ticket em dias (opcional)',
+                    helperText: 'Em branco, usa a validade do estabelecimento.',
+                    helperMaxLines: 2,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Text(
                   tipo == 'PACOTE'
                       ? 'O cliente verá o produto normal no cardápio e, abaixo dele, a oferta do pacote. A compra gera uma ficha individual para cada unidade.'
@@ -373,6 +386,15 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       }
       return;
     }
+    final textoValidade = validadeTicket.text.trim();
+    final diasValidade = int.tryParse(textoValidade);
+    if (textoValidade.isNotEmpty &&
+        (diasValidade == null || diasValidade < 1 || diasValidade > 36500)) {
+      if (mounted) {
+        AppSnackBar.erro(context, 'Informe uma validade entre 1 e 36500 dias.');
+      }
+      return;
+    }
     final percentual = double.tryParse(
       percentualDesconto.text.trim().replaceAll(',', '.'),
     );
@@ -403,6 +425,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'dthrinicio': inicio.toIso8601String(),
       'dthrfim': possuiFim ? fim!.toIso8601String() : null,
       'qtlimite': int.tryParse(limite.text),
+      'validade_ticket_dias': diasValidade,
       'limite_cliente_dia': 1,
       'qtitenspacote': tipo == 'PACOTE'
           ? int.tryParse(quantidadePacote.text.trim())
