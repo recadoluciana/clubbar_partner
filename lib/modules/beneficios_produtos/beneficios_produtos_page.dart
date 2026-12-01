@@ -119,6 +119,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         ? null
         : HorarioBrasil.deTextoBrasil(campanha?['dthrfim']);
     bool possuiFim = fim != null;
+    bool mostrarFimCardapio = campanha?['mostrar_fim_cardapio'] != false;
 
     String formatarDataHora(DateTime data) {
       String doisDigitos(int valor) => valor.toString().padLeft(2, '0');
@@ -290,6 +291,14 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       child: Text(formatarDataHora(fim!)),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Mostrar término no cardápio'),
+                    subtitle: const Text('Exibe a data e a hora de término da campanha no produto.'),
+                    value: mostrarFimCardapio,
+                    onChanged: (valor) => atualizar(() => mostrarFimCardapio = valor),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 if (tipo == 'PACOTE') ...[
@@ -428,6 +437,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           : nome.text.trim(),
       'dthrinicio': inicio.toIso8601String(),
       'dthrfim': possuiFim ? fim!.toIso8601String() : null,
+      'mostrar_fim_cardapio': mostrarFimCardapio,
       'qtlimite': int.tryParse(limite.text),
       'validade_ticket_dias': diasValidade,
       'limite_cliente_dia': 1,
