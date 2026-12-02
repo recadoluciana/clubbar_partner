@@ -179,6 +179,21 @@ class CardapioRepository {
     return Map<String, dynamic>.from(_json(response));
   }
 
+  Future<List<Map<String, dynamic>>> listarCardapiosDoProduto(
+    int organizacaoId,
+    int produtoId,
+  ) async {
+    final response = await ApiService.get(
+      '/organizacoes/$organizacaoId/produtos/$produtoId/cardapios',
+    );
+    if (response.statusCode != 200) {
+      throw _erro(response, 'Não foi possível carregar os cardápios do produto.');
+    }
+    return (_json(response) as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
   Future<void> alterarFotoProdutoPadraoOrganizacao(
     int organizacaoId,
     int produtoId,
@@ -337,8 +352,8 @@ class CardapioRepository {
     return Map<String, dynamic>.from(_json(response));
   }
 
-  Future<Map<String, dynamic>> consultarVersao(int versaoId) async {
-    final response = await ApiService.get('/cardapios/versoes/$versaoId');
+  Future<Map<String, dynamic>> consultarVersao(int versaoId, {int? lojaId}) async {
+    final response = await ApiService.get('/cardapios/versoes/$versaoId${lojaId == null ? '' : '?loja_id=$lojaId'}');
     if (response.statusCode != 200) {
       throw _erro(
         response,
