@@ -91,7 +91,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     setState(() => _carregando = true);
     try {
       final resultados = await Future.wait([
-        _repo.consultarVersao(_versaoEdicaoId),
+        _repo.consultarVersao(_versaoEdicaoId, lojaId: widget.loja.lojaId),
         _repo.listarCategoriasOrganizacao(widget.loja.organizacaoId),
         _repo.listarProdutosPadraoOrganizacao(widget.loja.organizacaoId),
       ]);
@@ -1304,6 +1304,11 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                               : ClubbarColors.textoPrincipal,
                         ),
                       ),
+                      if (item['vrpreco_loja'] != null && _valor(item['vrpreco_loja']) != _valor(item['vrpreco']))
+                        Text(
+                          'Preço específico desta loja: ${_moeda.format(_valor(item['vrpreco_loja']))}. O preço acima é compartilhado entre lojas.',
+                          style: const TextStyle(fontSize: 11, color: ClubbarColors.textoSecundario),
+                        ),
                       Row(
                         children: [
                           Icon(

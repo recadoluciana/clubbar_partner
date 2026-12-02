@@ -12,12 +12,14 @@ class ProdutoPadraoFormPage extends StatefulWidget {
   final int organizacaoId;
   final String nomeOrganizacao;
   final Map<String, dynamic>? item;
+  final CardapioRepository? repository;
 
   const ProdutoPadraoFormPage({
     super.key,
     required this.organizacaoId,
     required this.nomeOrganizacao,
     this.item,
+    this.repository,
   });
 
   @override
@@ -25,7 +27,7 @@ class ProdutoPadraoFormPage extends StatefulWidget {
 }
 
 class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
-  final _repo = CardapioRepository();
+  late final CardapioRepository _repo;
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nome;
   late final TextEditingController _descricao;
@@ -37,6 +39,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
   @override
   void initState() {
     super.initState();
+    _repo = widget.repository ?? CardapioRepository();
     final item = widget.item ?? const <String, dynamic>{};
     _nome = TextEditingController(text: '${item['nmproduto'] ?? ''}');
     _descricao = TextEditingController(text: '${item['dsproduto'] ?? ''}');
@@ -78,6 +81,61 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
   String _formatarPreco(double valor) =>
       NumberFormat('0.00', 'pt_BR').format(valor);
 
+  Future<List<int>?> _escolherCardapios(double novoPreco) async {
+    final cardapios = await _repo.listarCardapiosDoProduto(
+      widget.organizacaoId, int.parse('${widget.item!['produto_id']}'),
+    );
+    if (!mounted) return null;
+    if (cardapios.isEmpty) return <int>[];
+    final selecionados = <int>{};
+    return showDialog<List<int>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, atualizar) => AlertDialog(
+          title: const Text('Atualizar preços nos cardápios'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Novo preço: R\$ ${_formatarPreco(novoPreco)}. Selecione os cardápios que também devem receber esse preço.'),
+                const SizedBox(height: 8),
+                const Text('Você pode manter os preços das demais lojas.'),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(children: cardapios.map((cardapio) {
+                      final id = int.parse('${cardapio['cardapioloja_id']}');
+                      final versoes = (cardapio['versoes'] as List? ?? const []);
+                      final precos = versoes.map((v) => _numeroPreco((v as Map)['preco']))
+                          .whereType<double>().map(_formatarPreco).toSet().join(', R\$ ');
+                      return CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: selecionados.contains(id),
+                        title: Text('${cardapio['nmloja']} • ${cardapio['nmcardapio']}'),
+                        subtitle: precos.isEmpty ? null : Text('Preço atual: R\$ $precos'),
+                        onChanged: (marcado) => atualizar(() {
+                          if (marcado == true) { selecionados.add(id); } else { selecionados.remove(id); }
+                        }),
+                      );
+                    }).toList()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, <int>[]), child: const Text('Somente preço padrão')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, selecionados.toList()), child: const Text('Salvar')),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _salvar() async {
     if (_salvando || !_formKey.currentState!.validate()) return;
     final precoPadrao = _numeroPreco(_precoPadrao.text);
@@ -87,6 +145,13 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
     }
     setState(() => _salvando = true);
     try {
+      var cardapiosSelecionados = <int>[];
+      if (widget.item != null &&
+          (_numeroPreco(widget.item!['vrprecopadrao']) ?? 0).toStringAsFixed(2) != precoPadrao.toStringAsFixed(2)) {
+        final selecionados = await _escolherCardapios(precoPadrao);
+        if (selecionados == null) return;
+        cardapiosSelecionados = selecionados;
+      }
       final dados = <String, dynamic>{
         'nmproduto': _nome.text.trim(),
         'dsproduto': _descricao.text.trim().isEmpty
@@ -94,6 +159,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
             : _descricao.text.trim(),
         'vrprecopadrao': precoPadrao,
         'sitproduto': _situacao,
+        if (widget.item != null) 'cardapioloja_ids': cardapiosSelecionados,
       };
       if (widget.item == null) {
         await _repo.criarProdutoPadraoOrganizacao(widget.organizacaoId, dados);
