@@ -182,93 +182,99 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
         double.tryParse('${produto['vrprecopadrao'] ?? 0}') ?? 0;
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _abrirFoto(produto),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: foto.isEmpty
-                        ? DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.inventory_2_outlined),
-                          )
-                        : ClipRRect(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: foto.isEmpty
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              foto.startsWith('http')
-                                  ? foto
-                                  : ApiConfig.buildUrl(foto),
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.image_not_supported_outlined,
-                              ),
-                            ),
                           ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${produto['nmproduto']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          descricao.isEmpty ? 'Sem descrição' : descricao,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: ClubbarColors.textoSecundario,
-                            fontSize: 12,
+                          child: const Icon(Icons.inventory_2_outlined),
+                        )
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            foto.startsWith('http')
+                                ? foto
+                                : ApiConfig.buildUrl(foto),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.image_not_supported_outlined),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Preço padrão: R\$ ${precoPadrao.toStringAsFixed(2).replaceAll('.', ',')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: ClubbarColors.textoSecundario,
-                            fontSize: 12,
-                          ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${produto['nmproduto']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        descricao.isEmpty ? 'Sem descrição' : descricao,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: ClubbarColors.textoSecundario,
+                          fontSize: 12,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Preço padrão: R\$ ${precoPadrao.toStringAsFixed(2).replaceAll('.', ',')}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: ClubbarColors.textoSecundario,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Editar produto',
-                    onPressed: () => _abrirProduto(produto),
-                    icon: const Icon(Icons.edit_outlined, color: Colors.blue),
+                ),
+                IconButton(
+                  tooltip: 'Editar produto',
+                  onPressed: () => _abrirProduto(produto),
+                  icon: const Icon(Icons.edit_outlined, color: Colors.blue),
+                ),
+                IconButton(
+                  tooltip: 'Excluir produto',
+                  onPressed: () => _excluirProduto(produto),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
                   ),
-                  IconButton(
-                    tooltip: 'Excluir produto',
-                    onPressed: () => _excluirProduto(produto),
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: Colors.red,
-                    ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => _abrirFoto(produto),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('Alterar foto'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
+                ),
+                const Spacer(),
+                OutlinedButton.icon(
                   onPressed: alterandoSituacao
                       ? null
                       : () => _alterarSituacaoProduto(produto),
@@ -294,9 +300,9 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
