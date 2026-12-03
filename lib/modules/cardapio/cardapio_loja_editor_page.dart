@@ -1407,13 +1407,6 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
 
   Widget _categoriaCard(Map<String, dynamic> categoria, int indice) {
     final itens = _itens(categoria);
-    final indicesOrdenados = List<int>.generate(itens.length, (i) => i)
-      ..sort((a, b) {
-        final nomeA = normalizarTextoBusca('${itens[a]['nmproduto'] ?? ''}');
-        final nomeB = normalizarTextoBusca('${itens[b]['nmproduto'] ?? ''}');
-        final comparacao = nomeA.compareTo(nomeB);
-        return comparacao != 0 ? comparacao : a.compareTo(b);
-      });
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -1495,7 +1488,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                     padding: EdgeInsets.symmetric(vertical: 18),
                     child: Text('Nenhum produto nesta categoria.'),
                   ),
-                for (final i in indicesOrdenados)
+                for (var i = 0; i < itens.length; i++)
                   _produtoCard(categoria, itens[i], i),
               ],
             ),
