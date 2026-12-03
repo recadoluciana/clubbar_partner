@@ -535,11 +535,6 @@ class _DashboardPageState extends State<DashboardPage> {
         onSair: _sair,
         actions: [
           const ApiStatusIndicator(versao: '1.0.1'),
-          IconButton(
-            tooltip: 'Atualizar',
-            onPressed: _carregarDadosUsuario,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
         ],
       ),
       body: SafeArea(
