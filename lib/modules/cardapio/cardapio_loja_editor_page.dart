@@ -270,26 +270,20 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     final idsUsados = _itens(
       categoria,
     ).map((item) => _id(item['produto_id'])).toSet();
-    final disponiveis = _produtosOrganizacao
-        .where(
-          (produto) =>
-              '${produto['sitproduto']}' == 'ATIVO' &&
-              !idsUsados.contains(_id(produto['produto_id'])),
-        )
-        .toList();
-    if (disponiveis.isEmpty) {
-      AppSnackBar.aviso(
-        context,
-        'Não há outros produtos ativos disponíveis para esta categoria.',
-      );
-      return const [];
-    }
     var filtro = '';
+    var atualizando = false;
     final produtosSelecionados = <int>{};
     return await showDialog<List<Map<String, dynamic>>>(
           context: context,
           builder: (dialogContext) => StatefulBuilder(
             builder: (context, atualizar) {
+              final disponiveis = _produtosOrganizacao
+                  .where(
+                    (produto) =>
+                        '${produto['sitproduto']}' == 'ATIVO' &&
+                        !idsUsados.contains(_id(produto['produto_id'])),
+                  )
+                  .toList();
               final filtrados = disponiveis
                   .where(
                     (produto) => normalizarTextoBusca(
@@ -298,7 +292,60 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                   )
                   .toList();
               return AlertDialog(
-                title: const Text('Adicionar produto'),
+                title: Row(
+                  children: [
+                    const Expanded(child: Text('Adicionar produto')),
+                    IconButton(
+                      tooltip: 'Atualizar produtos',
+                      onPressed: atualizando
+                          ? null
+                          : () async {
+                              atualizar(() => atualizando = true);
+                              try {
+                                final produtos = await _repo
+                                    .listarProdutosPadraoOrganizacao(
+                                      widget.loja.organizacaoId,
+                                    );
+                                if (!dialogContext.mounted) return;
+                                atualizar(() {
+                                  _produtosOrganizacao = produtos;
+                                  final idsAtivos = produtos
+                                      .where(
+                                        (item) =>
+                                            '${item['sitproduto']}' == 'ATIVO',
+                                      )
+                                      .map((item) => _id(item['produto_id']))
+                                      .toSet();
+                                  produtosSelecionados.removeWhere(
+                                    (id) => !idsAtivos.contains(id),
+                                  );
+                                });
+                              } catch (erro) {
+                                if (dialogContext.mounted) {
+                                  AppSnackBar.erro(
+                                    dialogContext,
+                                    erro.toString().replaceFirst(
+                                      'Exception: ',
+                                      '',
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (dialogContext.mounted) {
+                                  atualizar(() => atualizando = false);
+                                }
+                              }
+                            },
+                      icon: atualizando
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
                 content: SizedBox(
                   width: 440,
                   height: 420,
@@ -326,39 +373,48 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                       ),
                       const SizedBox(height: 4),
                       Expanded(
-                        child: ListView.builder(
-                          itemCount: filtrados.length,
-                          itemBuilder: (_, indice) {
-                            final produto = filtrados[indice];
-                            final produtoId = _id(produto['produto_id']);
-                            final selecionado = produtosSelecionados.contains(
-                              produtoId,
-                            );
-                            return ListTile(
-                              title: Text('${produto['nmproduto']}'),
-                              subtitle: Text(
-                                'Preço padrão: ${_moeda.format(_valor(produto['vrprecopadrao']))}',
+                        child: filtrados.isEmpty
+                            ? Center(
+                                child: Text(
+                                  disponiveis.isEmpty
+                                      ? 'Não há outros produtos ativos disponíveis para esta categoria.'
+                                      : 'Nenhum produto encontrado.',
+                                ),
+                              )
+                            : ListView.builder(
+                                itemCount: filtrados.length,
+                                itemBuilder: (_, indice) {
+                                  final produto = filtrados[indice];
+                                  final produtoId = _id(produto['produto_id']);
+                                  final selecionado = produtosSelecionados
+                                      .contains(produtoId);
+                                  return ListTile(
+                                    title: Text('${produto['nmproduto']}'),
+                                    subtitle: Text(
+                                      'Preço padrão: ${_moeda.format(_valor(produto['vrprecopadrao']))}',
+                                    ),
+                                    trailing: Checkbox(
+                                      value: selecionado,
+                                      onChanged: (_) => atualizar(() {
+                                        if (selecionado) {
+                                          produtosSelecionados.remove(
+                                            produtoId,
+                                          );
+                                        } else {
+                                          produtosSelecionados.add(produtoId);
+                                        }
+                                      }),
+                                    ),
+                                    onTap: () => atualizar(() {
+                                      if (selecionado) {
+                                        produtosSelecionados.remove(produtoId);
+                                      } else {
+                                        produtosSelecionados.add(produtoId);
+                                      }
+                                    }),
+                                  );
+                                },
                               ),
-                              trailing: Checkbox(
-                                value: selecionado,
-                                onChanged: (_) => atualizar(() {
-                                  if (selecionado) {
-                                    produtosSelecionados.remove(produtoId);
-                                  } else {
-                                    produtosSelecionados.add(produtoId);
-                                  }
-                                }),
-                              ),
-                              onTap: () => atualizar(() {
-                                if (selecionado) {
-                                  produtosSelecionados.remove(produtoId);
-                                } else {
-                                  produtosSelecionados.add(produtoId);
-                                }
-                              }),
-                            );
-                          },
-                        ),
                       ),
                     ],
                   ),
@@ -369,7 +425,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                     child: const Text('Cancelar'),
                   ),
                   FilledButton.icon(
-                    onPressed: produtosSelecionados.isEmpty
+                    onPressed: atualizando || produtosSelecionados.isEmpty
                         ? null
                         : () => Navigator.pop(
                             dialogContext,
