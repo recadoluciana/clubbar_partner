@@ -451,7 +451,8 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
             labelText: 'Preço compartilhado do cardápio',
-            helperText: 'O preço específico da loja, se houver, tem prioridade.',
+            helperText:
+                'O preço específico da loja, se houver, tem prioridade.',
             prefixText: 'R\$ ',
             border: OutlineInputBorder(),
           ),
@@ -803,6 +804,80 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     });
   }
 
+  Future<void> _escolherPosicaoCategoria(Map<String, dynamic> categoria) async {
+    final categoriaId = _id(categoria['categoria_id']);
+    final indiceAtual = _categorias.indexWhere(
+      (item) => _id(item['categoria_id']) == categoriaId,
+    );
+    if (indiceAtual < 0 || _categorias.length < 2) return;
+
+    final destino = await _escolherPosicao(
+      titulo: 'Mover categoria',
+      nome: '${categoria['nmcategoria']}',
+      nomes: _categorias.map((item) => '${item['nmcategoria']}').toList(),
+      indiceAtual: indiceAtual,
+    );
+    if (!mounted || destino == null || destino >= _categorias.length) return;
+    final origem = _categorias.indexWhere(
+      (item) => _id(item['categoria_id']) == categoriaId,
+    );
+    if (origem < 0 || origem == destino) return;
+    _moverCategoria(origem, destino - origem);
+  }
+
+  Future<int?> _escolherPosicao({
+    required String titulo,
+    required String nome,
+    required List<String> nomes,
+    required int indiceAtual,
+  }) {
+    var posicao = indiceAtual;
+    return showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, atualizarDialogo) => AlertDialog(
+          title: Text(titulo),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Escolha a posição de $nome no cardápio.'),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: posicao,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Nova posição'),
+                items: [
+                  for (var i = 0; i < nomes.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        '${i + 1} — ${nomes[i]}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (valor) {
+                  if (valor != null) atualizarDialogo(() => posicao = valor);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, posicao),
+              child: const Text('Mover'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _filtroCategorias() => LayoutBuilder(
     builder: (context, constraints) {
       final categorias = [
@@ -860,6 +935,33 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
       categoria['itens'] = itens;
       _registrarAlteracao();
     });
+  }
+
+  Future<void> _escolherPosicaoProduto(
+    Map<String, dynamic> categoria,
+    Map<String, dynamic> produto,
+  ) async {
+    final produtoId = _id(produto['produto_id']);
+    final itens = _itens(categoria);
+    final indiceAtual = itens.indexWhere(
+      (item) => _id(item['produto_id']) == produtoId,
+    );
+    if (indiceAtual < 0 || itens.length < 2) return;
+    final destino = await _escolherPosicao(
+      titulo: 'Mover produto',
+      nome: '${produto['nmproduto']}',
+      nomes: itens.map((item) => '${item['nmproduto']}').toList(),
+      indiceAtual: indiceAtual,
+    );
+    if (!mounted || destino == null) return;
+    final itensAtuais = _itens(categoria);
+    final origem = itensAtuais.indexWhere(
+      (item) => _id(item['produto_id']) == produtoId,
+    );
+    if (origem < 0 || destino >= itensAtuais.length || origem == destino) {
+      return;
+    }
+    _moverProduto(categoria, origem, destino - origem);
   }
 
   Future<void> _reajustarPrecos(
@@ -1014,21 +1116,28 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
         );
       } catch (_) {
         if (mounted) {
-          AppSnackBar.aviso(context, 'Rascunho salvo. Atualize a tela para conferir os preços da loja.');
+          AppSnackBar.aviso(
+            context,
+            'Rascunho salvo. Atualize a tela para conferir os preços da loja.',
+          );
         }
       }
       if (!mounted) return true;
       setState(() {
         final houveNovaAlteracao = _revisaoAlteracoes != revisaoSalva;
         if (!houveNovaAlteracao && conteudoLoja != null) {
-          final categoriasAtualizadas = conteudoLoja['categorias'] as List? ?? const [];
+          final categoriasAtualizadas =
+              conteudoLoja['categorias'] as List? ?? const [];
           for (final categoria in _categorias) {
             for (final atualizada in categoriasAtualizadas) {
-              if ('${atualizada['categoria_id']}' != '${categoria['categoria_id']}') continue;
+              if ('${atualizada['categoria_id']}' !=
+                  '${categoria['categoria_id']}')
+                continue;
               final itensAtualizados = atualizada['itens'] as List? ?? const [];
               for (final item in _itens(categoria)) {
                 for (final atualizado in itensAtualizados) {
-                  if ('${atualizado['produto_id']}' == '${item['produto_id']}') {
+                  if ('${atualizado['produto_id']}' ==
+                      '${item['produto_id']}') {
                     item['vrpreco_loja'] = atualizado['vrpreco_loja'];
                     break;
                   }
@@ -1245,6 +1354,9 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                               if (acao == 'descer') {
                                 _moverProduto(categoria, indice, 1);
                               }
+                              if (acao == 'posicao') {
+                                _escolherPosicaoProduto(categoria, item);
+                              }
                               if (acao == 'remover') {
                                 setState(() {
                                   itens.removeAt(indice);
@@ -1300,6 +1412,14 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                                     title: Text('Mover para baixo'),
                                   ),
                                 ),
+                              if (itens.length > 1)
+                                const PopupMenuItem(
+                                  value: 'posicao',
+                                  child: ListTile(
+                                    leading: Icon(Icons.swap_vert),
+                                    title: Text('Mover para posição...'),
+                                  ),
+                                ),
                               const PopupMenuItem(
                                 value: 'remover',
                                 child: ListTile(
@@ -1334,7 +1454,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                       const SizedBox(height: 8),
                       if (temDesconto)
                         Text(
-                        _moeda.format(_precoDaLoja(item)),
+                          _moeda.format(_precoDaLoja(item)),
                           style: const TextStyle(
                             color: ClubbarColors.textoSecundario,
                             decoration: TextDecoration.lineThrough,
@@ -1460,6 +1580,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
             if (acao == 'adicionar') _adicionarProduto(categoria);
             if (acao == 'subir') _moverCategoria(indice, -1);
             if (acao == 'descer') _moverCategoria(indice, 1);
+            if (acao == 'posicao') _escolherPosicaoCategoria(categoria);
             if (acao == 'remover') _removerCategoria(indice);
             if (acao == 'reajustar') _reajustarPrecos(categoria);
           },
@@ -1485,6 +1606,14 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                 child: ListTile(
                   leading: Icon(Icons.arrow_forward),
                   title: Text('Mover para a direita'),
+                ),
+              ),
+            if (_categorias.length > 1)
+              const PopupMenuItem(
+                value: 'posicao',
+                child: ListTile(
+                  leading: Icon(Icons.swap_vert),
+                  title: Text('Mover para posição...'),
                 ),
               ),
             const PopupMenuItem(
