@@ -439,6 +439,18 @@ class _DadosFinanceirosPageState extends State<DadosFinanceirosPage> {
     return null;
   }
 
+  String? _validarEmail(String? valor) {
+    final email = (valor ?? '').trim();
+    if (email.isEmpty) return 'Campo obrigatório.';
+    if (email.endsWith('.')) {
+      return 'O e-mail não pode terminar com ponto. Retire o ponto final.';
+    }
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      return 'Informe um e-mail válido.';
+    }
+    return null;
+  }
+
   Map<String, dynamic> _dados() => {
     'organizacao_id': _organizacaoId,
     'tipotitular': _tipo,
@@ -482,7 +494,7 @@ class _DadosFinanceirosPageState extends State<DadosFinanceirosPage> {
     if (!(_form.currentState?.validate() ?? false) ||
         _estadoId == null ||
         _cidadeId == null) {
-      AppSnackBar.aviso(context, 'Preencha todos os dados obrigatórios.');
+      AppSnackBar.aviso(context, 'Verifique os campos e preencha os dados obrigatórios.');
       return;
     }
     if (_processando) return;
@@ -775,7 +787,7 @@ class _DadosFinanceirosPageState extends State<DadosFinanceirosPage> {
             _campo('nome', _tipo == 'PF' ? 'Nome completo' : 'Razão social'),
             _campo('fantasia', 'Nome fantasia', opcional: true),
             if (_tipo == 'PF') _campoNascimento(),
-            _campo('email', 'E-mail', teclado: TextInputType.emailAddress),
+            _campo('email', 'E-mail', teclado: TextInputType.emailAddress, validator: _validarEmail),
             _campo('telefone', 'Telefone', teclado: TextInputType.phone),
             _campoFaturamento(),
           ],

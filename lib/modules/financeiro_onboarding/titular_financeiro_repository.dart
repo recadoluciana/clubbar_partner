@@ -17,6 +17,13 @@ class TitularFinanceiroRepository {
         if (primeiro is Map) {
           final mensagem = (primeiro['msg'] ?? primeiro['message'])?.toString();
           if (mensagem != null && mensagem.trim().isNotEmpty) {
+            final texto = mensagem.toLowerCase();
+            if (texto.contains('email address cannot end with a period')) {
+              return 'O e-mail não pode terminar com ponto. Retire o ponto final.';
+            }
+            if (texto.contains('not a valid email address')) {
+              return 'Informe um e-mail válido.';
+            }
             return mensagem
                 .replaceFirst(RegExp(r'^Value error,\s*'), '')
                 .trim();
