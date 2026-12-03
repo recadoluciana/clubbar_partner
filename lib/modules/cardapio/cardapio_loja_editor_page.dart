@@ -55,9 +55,11 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
 
   int _id(Object? valor) => int.parse('$valor');
   double _valor(Object? valor) => double.tryParse('$valor') ?? 0;
+  double _precoDaLoja(Map<String, dynamic> item) =>
+      _valor(item['vrpreco_loja'] ?? item['vrpreco']);
 
   double _precoPromocional(Map<String, dynamic> item) {
-    final preco = _valor(item['vrpreco']);
+    final preco = _precoDaLoja(item);
     final desconto = _valor(item['vrdesconto']);
     switch ('${item['tipodesconto'] ?? 'NENHUM'}'.toUpperCase()) {
       case 'PERCENTUAL':
@@ -448,7 +450,8 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
-            labelText: 'Preço neste cardápio',
+            labelText: 'Preço compartilhado do cardápio',
+            helperText: 'O preço específico da loja, se houver, tem prioridade.',
             prefixText: 'R\$ ',
             border: OutlineInputBorder(),
           ),
@@ -1003,8 +1006,38 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
       final conteudo = await _repo.salvarConteudo(_versaoEdicaoId, _payload());
       salvoComSucesso = true;
       if (!mounted) return true;
+      Map<String, dynamic>? conteudoLoja;
+      try {
+        conteudoLoja = await _repo.consultarVersao(
+          _versaoEdicaoId,
+          lojaId: widget.loja.lojaId,
+        );
+      } catch (_) {
+        if (mounted) {
+          AppSnackBar.aviso(context, 'Rascunho salvo. Atualize a tela para conferir os preços da loja.');
+        }
+      }
+      if (!mounted) return true;
       setState(() {
         final houveNovaAlteracao = _revisaoAlteracoes != revisaoSalva;
+        if (!houveNovaAlteracao && conteudoLoja != null) {
+          final categoriasAtualizadas = conteudoLoja['categorias'] as List? ?? const [];
+          for (final categoria in _categorias) {
+            for (final atualizada in categoriasAtualizadas) {
+              if ('${atualizada['categoria_id']}' != '${categoria['categoria_id']}') continue;
+              final itensAtualizados = atualizada['itens'] as List? ?? const [];
+              for (final item in _itens(categoria)) {
+                for (final atualizado in itensAtualizados) {
+                  if ('${atualizado['produto_id']}' == '${item['produto_id']}') {
+                    item['vrpreco_loja'] = atualizado['vrpreco_loja'];
+                    break;
+                  }
+                }
+              }
+              break;
+            }
+          }
+        }
         _alterado = houveNovaAlteracao;
         _rascunhoPossuiAlteracoes =
             houveNovaAlteracao || conteudo['possui_alteracoes'] == true;
@@ -1301,7 +1334,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                       const SizedBox(height: 8),
                       if (temDesconto)
                         Text(
-                          _moeda.format(_valor(item['vrpreco'])),
+                        _moeda.format(_precoDaLoja(item)),
                           style: const TextStyle(
                             color: ClubbarColors.textoSecundario,
                             decoration: TextDecoration.lineThrough,
@@ -1318,11 +1351,6 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                               : ClubbarColors.textoPrincipal,
                         ),
                       ),
-                      if (item['vrpreco_loja'] != null && _valor(item['vrpreco_loja']) != _valor(item['vrpreco']))
-                        Text(
-                          'Preço específico desta loja: ${_moeda.format(_valor(item['vrpreco_loja']))}. O preço acima é compartilhado entre lojas.',
-                          style: const TextStyle(fontSize: 11, color: ClubbarColors.textoSecundario),
-                        ),
                       Row(
                         children: [
                           Icon(
