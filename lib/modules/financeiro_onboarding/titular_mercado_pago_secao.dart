@@ -95,12 +95,37 @@ class _TitularMercadoPagoSecaoState extends State<TitularMercadoPagoSecao> {
         throw Exception('Não foi possível iniciar a autorização.');
       }
       final url = Uri.parse(jsonDecode(resposta.body)['authorization_url']);
-      if (!await launchUrl(
-        url,
-        mode: kIsWeb
-            ? LaunchMode.platformDefault
-            : LaunchMode.externalApplication,
-      )) {
+      if (kIsWeb) {
+        if (!mounted) return;
+        final abriu = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Conectar Mercado Pago'),
+            content: const Text('Abra o Mercado Pago para autorizar a conexão e depois volte ao Partner para confirmar a conta.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final abertura = launchUrl(url, mode: LaunchMode.platformDefault);
+                  Navigator.of(dialogContext).pop(true);
+                  abertura.then((sucesso) {
+                    if (!sucesso && mounted) {
+                      AppSnackBar.erro(context, 'Não foi possível abrir o Mercado Pago.');
+                    }
+                  }).catchError((Object _) {
+                    if (mounted) AppSnackBar.erro(context, 'Não foi possível abrir o Mercado Pago.');
+                  });
+                },
+                child: const Text('Abrir Mercado Pago'),
+              ),
+            ],
+          ),
+        );
+        if (abriu != true) return;
+      } else if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
         throw Exception('Não foi possível abrir o Mercado Pago.');
       }
       _timer?.cancel();
