@@ -1,7 +1,10 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../services/http_with_timeout.dart' as http;
+
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mime/mime.dart';
@@ -187,7 +190,10 @@ class CardapioRepository {
       '/organizacoes/$organizacaoId/produtos/$produtoId/cardapios',
     );
     if (response.statusCode != 200) {
-      throw _erro(response, 'Não foi possível carregar os cardápios do produto.');
+      throw _erro(
+        response,
+        'Não foi possível carregar os cardápios do produto.',
+      );
     }
     return (_json(response) as List)
         .map((e) => Map<String, dynamic>.from(e as Map))
@@ -352,8 +358,13 @@ class CardapioRepository {
     return Map<String, dynamic>.from(_json(response));
   }
 
-  Future<Map<String, dynamic>> consultarVersao(int versaoId, {int? lojaId}) async {
-    final response = await ApiService.get('/cardapios/versoes/$versaoId${lojaId == null ? '' : '?loja_id=$lojaId'}');
+  Future<Map<String, dynamic>> consultarVersao(
+    int versaoId, {
+    int? lojaId,
+  }) async {
+    final response = await ApiService.get(
+      '/cardapios/versoes/$versaoId${lojaId == null ? '' : '?loja_id=$lojaId'}',
+    );
     if (response.statusCode != 200) {
       throw _erro(
         response,
@@ -365,11 +376,18 @@ class CardapioRepository {
 
   Future<Map<String, dynamic>> salvarConteudo(
     int versaoId,
-    List<Map<String, dynamic>> categorias,
-  ) async {
+    List<Map<String, dynamic>> categorias, {
+    int? lojaId,
+    Map<int, double> precosLoja = const {},
+  }) async {
     final response = await ApiService.put(
       '/cardapios/versoes/$versaoId/conteudo',
-      {'categorias': categorias},
+      {
+        'categorias': categorias,
+        if (lojaId != null) 'loja_id': lojaId,
+        if (precosLoja.isNotEmpty)
+          'precos_loja': precosLoja.map((id, valor) => MapEntry('$id', valor)),
+      },
     );
     if (response.statusCode != 200) {
       throw _erro(response, 'Não foi possível atualizar o cardápio.');

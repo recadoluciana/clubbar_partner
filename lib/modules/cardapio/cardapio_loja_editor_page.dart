@@ -49,6 +49,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   int? _numeroVersao;
   int? _categoriaSelecionadaId;
   final Set<int> _produtosExpandidos = {};
+  final Map<int, double> _precosLojaPendentes = {};
   late int _versaoEdicaoId;
   bool _versaoEhRascunho = false;
   bool _rascunhoPossuiAlteracoes = false;
@@ -439,7 +440,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
 
   Future<void> _editarPreco(Map<String, dynamic> item) async {
     final controller = TextEditingController(
-      text: _valor(item['vrpreco']).toStringAsFixed(2).replaceAll('.', ','),
+      text: _precoDaLoja(item).toStringAsFixed(2).replaceAll('.', ','),
     );
     final valor = await showDialog<double>(
       context: context,
@@ -450,9 +451,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
-            labelText: 'Preço compartilhado do cardápio',
-            helperText:
-                'O preço específico da loja, se houver, tem prioridade.',
+            labelText: 'Preço no cardápio',
             prefixText: 'R\$ ',
             border: OutlineInputBorder(),
           ),
@@ -480,8 +479,20 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     );
     controller.dispose();
     if (valor == null || !mounted) return;
-    setState(() => item['vrpreco'] = valor);
+    if (valor == _precoDaLoja(item)) return;
+    setState(() => _definirPrecoLoja(_id(item['produto_id']), valor));
     _marcarAlterado();
+  }
+
+  void _definirPrecoLoja(int produtoId, double valor) {
+    _precosLojaPendentes[produtoId] = valor;
+    for (final categoria in _categorias) {
+      for (final item in _itens(categoria)) {
+        if (_id(item['produto_id']) == produtoId) {
+          item['vrpreco_loja'] = valor;
+        }
+      }
+    }
   }
 
   Future<void> _editarDesconto(Map<String, dynamic> item) async {
@@ -1011,14 +1022,23 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     );
     controlador.dispose();
     if (percentual == null || percentual == 0 || !mounted) return;
+    if (percentual <= -100) {
+      AppSnackBar.aviso(context, 'Informe uma redução menor que 100%.');
+      return;
+    }
 
     var quantidade = 0;
     setState(() {
       final itens = _itens(categoriaSelecionada);
       for (final item in itens) {
-        final reajustado = (_valor(item['vrpreco']) * (1 + percentual / 100))
-            .clamp(0, double.infinity);
-        item['vrpreco'] = double.parse(reajustado.toStringAsFixed(2));
+        final reajustado = (_precoDaLoja(item) * (1 + percentual / 100)).clamp(
+          0,
+          double.infinity,
+        );
+        _definirPrecoLoja(
+          _id(item['produto_id']),
+          double.parse(reajustado.toStringAsFixed(2)),
+        );
         quantidade++;
       }
       categoriaSelecionada['itens'] = itens;
@@ -1105,7 +1125,23 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     setState(() => _salvando = true);
     try {
       if (!await _garantirRascunho()) return false;
-      final conteudo = await _repo.salvarConteudo(_versaoEdicaoId, _payload());
+      final idsNoCardapio = _categorias
+          .expand(_itens)
+          .map((item) => _id(item['produto_id']))
+          .toSet();
+      _precosLojaPendentes.removeWhere((id, _) => !idsNoCardapio.contains(id));
+      final precosSalvos = Map<int, double>.from(_precosLojaPendentes);
+      final conteudo = await _repo.salvarConteudo(
+        _versaoEdicaoId,
+        _payload(),
+        lojaId: widget.loja.lojaId,
+        precosLoja: precosSalvos,
+      );
+      for (final entry in precosSalvos.entries) {
+        if (_precosLojaPendentes[entry.key] == entry.value) {
+          _precosLojaPendentes.remove(entry.key);
+        }
+      }
       salvoComSucesso = true;
       if (!mounted) return true;
       Map<String, dynamic>? conteudoLoja;
