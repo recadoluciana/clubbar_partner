@@ -800,12 +800,10 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     });
   }
 
-  Widget _filtroCategorias() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        for (final categoria in _categorias) ...[
+  Widget _filtroCategorias() => LayoutBuilder(
+    builder: (context, constraints) {
+      final categorias = [
+        for (final categoria in _categorias)
           ChoiceChip(
             avatar: Icon(
               CategoriaIconUtils.porCategoria(
@@ -823,10 +821,26 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
               () => _categoriaSelecionadaId = _id(categoria['categoria_id']),
             ),
           ),
-          const SizedBox(width: 8),
-        ],
-      ],
-    ),
+      ];
+      if (constraints.maxWidth >= 700) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Wrap(spacing: 8, runSpacing: 4, children: categorias),
+        );
+      }
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            for (final categoria in categorias) ...[
+              categoria,
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      );
+    },
   );
 
   void _moverProduto(
