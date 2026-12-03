@@ -1610,64 +1610,78 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
         subtitle: Text(
           '${itens.length} ${itens.length == 1 ? 'produto' : 'produtos'}',
         ),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Ações da categoria',
-          onSelected: (acao) {
-            if (acao == 'adicionar') _adicionarProduto(categoria);
-            if (acao == 'subir') _moverCategoria(indice, -1);
-            if (acao == 'descer') _moverCategoria(indice, 1);
-            if (acao == 'posicao') _escolherPosicaoCategoria(categoria);
-            if (acao == 'remover') _removerCategoria(indice);
-            if (acao == 'reajustar') _reajustarPrecos(categoria);
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(
-              value: 'adicionar',
-              child: ListTile(
-                leading: Icon(Icons.add, color: ClubbarColors.primaria),
-                title: Text('Adicionar produto'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              onPressed: () => _adicionarProduto(categoria),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Produto'),
+              style: TextButton.styleFrom(
+                foregroundColor: ClubbarColors.primaria,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
             ),
-            if (indice > 0)
-              const PopupMenuItem(
-                value: 'subir',
-                child: ListTile(
-                  leading: Icon(Icons.arrow_back),
-                  title: Text('Mover para a esquerda'),
+            PopupMenuButton<String>(
+              tooltip: 'Ações da categoria',
+              onSelected: (acao) {
+                if (acao == 'adicionar') _adicionarProduto(categoria);
+                if (acao == 'subir') _moverCategoria(indice, -1);
+                if (acao == 'descer') _moverCategoria(indice, 1);
+                if (acao == 'posicao') _escolherPosicaoCategoria(categoria);
+                if (acao == 'remover') _removerCategoria(indice);
+                if (acao == 'reajustar') _reajustarPrecos(categoria);
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'adicionar',
+                  child: ListTile(
+                    leading: Icon(Icons.add, color: ClubbarColors.primaria),
+                    title: Text('Adicionar produto'),
+                  ),
                 ),
-              ),
-            if (indice < _categorias.length - 1)
-              const PopupMenuItem(
-                value: 'descer',
-                child: ListTile(
-                  leading: Icon(Icons.arrow_forward),
-                  title: Text('Mover para a direita'),
+                if (indice > 0)
+                  const PopupMenuItem(
+                    value: 'subir',
+                    child: ListTile(
+                      leading: Icon(Icons.arrow_back),
+                      title: Text('Mover para a esquerda'),
+                    ),
+                  ),
+                if (indice < _categorias.length - 1)
+                  const PopupMenuItem(
+                    value: 'descer',
+                    child: ListTile(
+                      leading: Icon(Icons.arrow_forward),
+                      title: Text('Mover para a direita'),
+                    ),
+                  ),
+                if (_categorias.length > 1)
+                  const PopupMenuItem(
+                    value: 'posicao',
+                    child: ListTile(
+                      leading: Icon(Icons.swap_vert),
+                      title: Text('Mover para posição...'),
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'remover',
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline, color: Colors.red),
+                    title: Text('Retirar categoria'),
+                  ),
                 ),
-              ),
-            if (_categorias.length > 1)
-              const PopupMenuItem(
-                value: 'posicao',
-                child: ListTile(
-                  leading: Icon(Icons.swap_vert),
-                  title: Text('Mover para posição...'),
+                const PopupMenuItem(
+                  value: 'reajustar',
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.price_change_outlined,
+                      color: ClubbarColors.primaria,
+                    ),
+                    title: Text('Reajustar preços'),
+                  ),
                 ),
-              ),
-            const PopupMenuItem(
-              value: 'remover',
-              child: ListTile(
-                leading: Icon(Icons.delete_outline, color: Colors.red),
-                title: Text('Retirar categoria'),
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'reajustar',
-              child: ListTile(
-                leading: Icon(
-                  Icons.price_change_outlined,
-                  color: ClubbarColors.primaria,
-                ),
-                title: Text('Reajustar preços'),
-              ),
+              ],
             ),
           ],
         ),
