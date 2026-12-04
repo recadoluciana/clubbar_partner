@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/api_config.dart';
 import '../../core/repositories/cardapio_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
@@ -46,12 +47,12 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
   }
 
   List<Map<String, dynamic>> get _produtosFiltrados {
-    final termo = _pesquisa.trim().toLowerCase();
+    final termo = normalizarTextoBusca(_pesquisa);
     if (termo.isEmpty) return _produtos;
     return _produtos
         .where(
           (produto) =>
-              '${produto['nmproduto'] ?? ''}'.toLowerCase().contains(termo),
+              normalizarTextoBusca('${produto['nmproduto'] ?? ''}').contains(termo),
         )
         .toList();
   }
