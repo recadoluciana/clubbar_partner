@@ -33,6 +33,7 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
   bool _carregando = true;
   int? _produtoComSituacaoAlterando;
   String _pesquisa = '';
+  bool _somenteSemFoto = false;
 
   @override
   void initState() {
@@ -48,10 +49,11 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
 
   List<Map<String, dynamic>> get _produtosFiltrados {
     final termo = normalizarTextoBusca(_pesquisa);
-    if (termo.isEmpty) return _produtos;
     return _produtos
         .where(
           (produto) =>
+              (!_somenteSemFoto ||
+                  '${produto['urlfotoproduto'] ?? ''}'.trim().isEmpty) &&
               normalizarTextoBusca('${produto['nmproduto'] ?? ''}').contains(termo),
         )
         .toList();
@@ -397,6 +399,17 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
                       icon: const Icon(Icons.close_rounded),
                     ),
               border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              label: const Text('Sem foto'),
+              selected: _somenteSemFoto,
+              onSelected: (selecionado) => setState(() => _somenteSemFoto = selecionado),
             ),
           ),
         ),
