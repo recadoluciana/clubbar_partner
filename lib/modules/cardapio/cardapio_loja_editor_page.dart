@@ -37,6 +37,8 @@ class CardapioLojaEditorPage extends StatefulWidget {
 class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   final _repo = CardapioRepository();
   final _moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+  final _pesquisaController = TextEditingController();
+  String _pesquisa = '';
   List<Map<String, dynamic>> _categorias = [];
   List<Map<String, dynamic>> _categoriasOrganizacao = [];
   List<Map<String, dynamic>> _produtosOrganizacao = [];
@@ -160,11 +162,15 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
           .asMap()
           .entries
           .where(
-            (entrada) =>
-                _categoriaSelecionadaId == null ||
-                _id(entrada.value['categoria_id']) == _categoriaSelecionadaId,
+            (entrada) => _pesquisa.isNotEmpty
+                ? _itens(entrada.value).any(_produtoCorrespondePesquisa)
+                : _categoriaSelecionadaId == null ||
+                    _id(entrada.value['categoria_id']) == _categoriaSelecionadaId,
           )
           .toList();
+
+  bool _produtoCorrespondePesquisa(Map<String, dynamic> item) =>
+      normalizarTextoBusca('${item['nmproduto'] ?? ''}').contains(_pesquisa);
 
   void _registrarAlteracao() {
     _alterado = true;
@@ -192,6 +198,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   @override
   void dispose() {
     _temporizadorSalvamentoAutomatico?.cancel();
+    _pesquisaController.dispose();
     super.dispose();
   }
 
@@ -1648,6 +1655,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   Widget _categoriaCard(Map<String, dynamic> categoria, int indice) {
     final itens = _itens(categoria);
     return Card(
+      key: ValueKey('categoria-${categoria['categoria_id']}-${_pesquisa.isNotEmpty}'),
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -1752,7 +1760,8 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                     child: Text('Nenhum produto nesta categoria.'),
                   ),
                 for (var i = 0; i < itens.length; i++)
-                  _produtoCard(categoria, itens[i], i),
+                  if (_pesquisa.isEmpty || _produtoCorrespondePesquisa(itens[i]))
+                    _produtoCard(categoria, itens[i], i),
               ],
             ),
           ),
@@ -1832,8 +1841,28 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        if (_categorias.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _pesquisaController,
+                          onChanged: (texto) => setState(() => _pesquisa = normalizarTextoBusca(texto)),
+                          decoration: InputDecoration(
+                            hintText: 'Pesquisar produto por nome',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _pesquisaController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Limpar pesquisa',
+                                    onPressed: () => setState(() {
+                                      _pesquisaController.clear();
+                                      _pesquisa = '';
+                                    }),
+                                    icon: const Icon(Icons.close),
+                                  ),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (_categorias.isNotEmpty && _pesquisa.isEmpty) ...[
                           _filtroCategorias(),
                           const SizedBox(height: 8),
                         ],
@@ -1847,6 +1876,11 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                               ),
                             ),
                           ),
+                        if (_categorias.isNotEmpty && _pesquisa.isNotEmpty && _categoriasExibidas.isEmpty)
+                          const Card(child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text('Nenhum produto encontrado.', textAlign: TextAlign.center),
+                          )),
                         for (final entrada in _categoriasExibidas)
                           _categoriaCard(entrada.value, entrada.key),
                         const SizedBox(height: 16),
