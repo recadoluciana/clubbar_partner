@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +20,7 @@ import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/loja.dart';
+import 'baixar_pdf.dart';
 
 class RelatorioCardapioPage extends StatefulWidget {
   final int organizacaoId;
@@ -37,6 +39,8 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
   int? _cardapioId;
   bool _carregando = true;
   bool _gerando = false;
+  Uint8List? _pdfPronto;
+  String? _nomePdf;
 
   @override
   void initState() {
@@ -67,6 +71,8 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     setState(() {
       _lojaId = lojaId;
       _cardapioId = null;
+      _pdfPronto = null;
+      _nomePdf = null;
       _cardapios = [];
       _carregando = true;
     });
@@ -118,9 +124,13 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     return null;
   }
 
-  Future<void> _imprimir() async {
+  Future<void> _gerarPdf() async {
     if (_lojaId == null || _cardapioId == null || _gerando) return;
-    setState(() => _gerando = true);
+    setState(() {
+      _gerando = true;
+      _pdfPronto = null;
+      _nomePdf = null;
+    });
     try {
       final loja = _lojas.firstWhere((l) => l.lojaId == _lojaId);
       final cardapiosAtualizados = await _cardapioRepo.listar(loja.lojaId);
@@ -203,10 +213,10 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
         imagensBaixadas,
       );
       if (!mounted) return;
-      await Printing.layoutPdf(
-        name: 'Cardapio - ${loja.nmloja}.pdf',
-        onLayout: (_) async => pdf,
-      );
+      setState(() {
+        _pdfPronto = pdf;
+        _nomePdf = 'Cardapio - ${loja.nmloja}.pdf';
+      });
     } catch (erro) {
       if (mounted) {
         AppSnackBar.erro(
@@ -216,6 +226,35 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
       }
     } finally {
       if (mounted) setState(() => _gerando = false);
+    }
+  }
+
+  Future<void> _baixarPdf() async {
+    final pdf = _pdfPronto;
+    final nome = _nomePdf;
+    if (pdf == null || nome == null) return;
+    try {
+      if (kIsWeb) {
+        baixarPdf(pdf, nome);
+        if (mounted) AppSnackBar.info(context, 'Download solicitado. Confira os downloads do navegador.');
+      } else {
+        await Printing.sharePdf(bytes: pdf, filename: nome);
+      }
+    } catch (_) {
+      if (mounted) AppSnackBar.erro(context, 'Não foi possível baixar o PDF. Tente novamente.');
+    }
+  }
+
+  Future<void> _imprimirPdf() async {
+    final pdf = _pdfPronto;
+    if (pdf == null) return;
+    try {
+      final abriu = await Printing.layoutPdf(name: _nomePdf ?? 'Cardapio.pdf', onLayout: (_) async => pdf);
+      if (!abriu && mounted) {
+        AppSnackBar.info(context, 'A impressão não foi concluída. Você também pode baixar o PDF.');
+      }
+    } catch (_) {
+      if (mounted) AppSnackBar.erro(context, 'Não foi possível abrir a impressão. Baixe o PDF e tente novamente.');
     }
   }
 
@@ -280,7 +319,11 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
                     .toList(),
                 onChanged: _carregando || _gerando
                     ? null
-                    : (id) => setState(() => _cardapioId = id),
+                    : (id) => setState(() {
+                        _cardapioId = id;
+                        _pdfPronto = null;
+                        _nomePdf = null;
+                      }),
               ),
               if (!_carregando && _lojaId != null && _cardapios.isEmpty)
                 const Padding(
@@ -291,18 +334,37 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
               FilledButton.icon(
                 onPressed: _carregando || _gerando || _cardapioId == null
                     ? null
-                    : _imprimir,
+                    : _gerarPdf,
                 icon: _gerando
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.print_outlined),
+                    : const Icon(Icons.picture_as_pdf_outlined),
                 label: Text(
-                  _gerando ? 'Preparando PDF...' : 'Gerar e imprimir PDF',
+                  _gerando ? 'Preparando PDF...' : 'Gerar PDF',
                 ),
               ),
+              if (_pdfPronto != null) ...[
+                const SizedBox(height: 20),
+                const Text('PDF pronto para baixar ou imprimir.',
+                    style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                Text(_nomePdf!),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _baixarPdf,
+                  icon: const Icon(Icons.download),
+                  label: Text(kIsWeb ? 'Baixar PDF' : 'Salvar ou compartilhar PDF'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _imprimirPdf,
+                  icon: const Icon(Icons.print_outlined),
+                  label: const Text('Imprimir PDF'),
+                ),
+                if (kIsWeb)
+                  const Text('O navegador define onde o arquivo será salvo. Confira seus downloads.'),
+              ],
             ],
           ),
         ),
