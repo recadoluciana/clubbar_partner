@@ -23,6 +23,7 @@ import '../estilos_musicais/estilo_musical_list_page.dart';
 import '../auditoria/auditoria_page.dart';
 import '../cardapio/cardapio_padrao_empresa_page.dart';
 import '../cardapio/cardapios_empresa_page.dart';
+import '../cardapio/relatorio_cardapio_page.dart';
 import '../categorias/categorias_produtos_page.dart';
 import '../agenda/agenda_loja_page.dart';
 import '../extrato_asaas/extrato_asaas_page.dart';
@@ -533,9 +534,7 @@ class _DashboardPageState extends State<DashboardPage> {
         mostrarSair: true,
         centralizarLogo: false,
         onSair: _sair,
-        actions: [
-          const ApiStatusIndicator(versao: '1.0.1'),
-        ],
+        actions: [const ApiStatusIndicator(versao: '1.0.1')],
       ),
       body: SafeArea(
         child: Column(
@@ -660,6 +659,23 @@ class _DashboardPageState extends State<DashboardPage> {
                                           MaterialPageRoute(
                                             builder: (_) =>
                                                 BeneficiosProdutosPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        ),
+                                ),
+                                _opcao(
+                                  titulo: 'Imprimir cardápio',
+                                  subtitulo:
+                                      'Gere um PDF do cardápio publicado com fotos e promoções.',
+                                  icone: Icons.picture_as_pdf_outlined,
+                                  onTap: _organizacaoId == null
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                RelatorioCardapioPage(
                                                   organizacaoId:
                                                       _organizacaoId!,
                                                 ),
