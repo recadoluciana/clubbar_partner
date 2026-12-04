@@ -20,7 +20,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, null));
     final client = MockClient((request) async => http.Response(
       jsonEncode([
-        {'produto_id': 1, 'nmproduto': 'São Francisco', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10},
+        {'produto_id': 1, 'nmproduto': 'São Francisco', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10, 'urlfotoproduto': '/foto.jpg'},
         {'produto_id': 2, 'nmproduto': 'São João', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10},
         {'produto_id': 3, 'nmproduto': 'Acai', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10},
       ]), 200, headers: {'content-type': 'application/json; charset=utf-8'},
@@ -48,6 +48,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('São Francisco'), findsOneWidget);
       expect(find.text('Acai'), findsOneWidget);
+      await tester.tap(find.text('Sem foto'));
+      await tester.pumpAndSettle();
+      expect(find.text('São Francisco'), findsNothing);
+      expect(find.text('São João'), findsOneWidget);
+      expect(find.text('Acai'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'sao');
+      await tester.pumpAndSettle();
+      expect(find.text('São João'), findsOneWidget);
+      expect(find.text('Acai'), findsNothing);
+      expect(find.text('São Francisco'), findsNothing);
+      await tester.tap(find.text('Sem foto'));
+      await tester.pumpAndSettle();
+      expect(find.text('São Francisco'), findsOneWidget);
+      expect(find.text('São João'), findsOneWidget);
     }, () => client);
   });
 }
