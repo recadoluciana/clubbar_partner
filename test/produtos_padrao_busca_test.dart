@@ -48,7 +48,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('São Francisco'), findsOneWidget);
       expect(find.text('Acai'), findsOneWidget);
-      await tester.tap(find.text('Sem foto'));
+      expect(find.text('Todos'), findsOneWidget);
+      await tester.tap(find.text('Todos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sem foto').last);
       await tester.pumpAndSettle();
       expect(find.text('São Francisco'), findsNothing);
       expect(find.text('São João'), findsOneWidget);
@@ -59,6 +62,8 @@ void main() {
       expect(find.text('Acai'), findsNothing);
       expect(find.text('São Francisco'), findsNothing);
       await tester.tap(find.text('Sem foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Todos').last);
       await tester.pumpAndSettle();
       expect(find.text('São Francisco'), findsOneWidget);
       expect(find.text('São João'), findsOneWidget);

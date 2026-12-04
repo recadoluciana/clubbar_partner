@@ -406,10 +406,17 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FilterChip(
-              label: const Text('Sem foto'),
-              selected: _somenteSemFoto,
-              onSelected: (selecionado) => setState(() => _somenteSemFoto = selecionado),
+            child: DropdownButton<bool>(
+              value: _somenteSemFoto,
+              items: const [
+                DropdownMenuItem(value: false, child: Text('Todos')),
+                DropdownMenuItem(value: true, child: Text('Sem foto')),
+              ],
+              onChanged: (selecionado) {
+                if (selecionado != null) {
+                  setState(() => _somenteSemFoto = selecionado);
+                }
+              },
             ),
           ),
         ),
