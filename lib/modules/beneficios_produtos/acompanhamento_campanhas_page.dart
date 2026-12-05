@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,14 @@ import '../../core/utils/horario_brasil.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/loja.dart';
+import 'beneficios_produtos_page.dart' show campanhaAtivaNoHorario;
+
+List<Map<String, dynamic>> campanhasGerenciaisAtivas(
+  List<Map<String, dynamic>> campanhas,
+  DateTime agora,
+) => campanhas
+    .where((campanha) => campanhaAtivaNoHorario(campanha, agora))
+    .toList();
 
 class AcompanhamentoCampanhasPage extends StatefulWidget {
   const AcompanhamentoCampanhasPage({super.key, required this.organizacaoId});
@@ -29,11 +38,24 @@ class _AcompanhamentoCampanhasPageState
   bool _carregando = true;
   String? _erro;
   int _requisicao = 0;
+  Timer? _relogio;
+
+  List<Map<String, dynamic>> get _campanhasAtivas =>
+      campanhasGerenciaisAtivas(_campanhas, HorarioBrasil.agora());
 
   @override
   void initState() {
     super.initState();
+    _relogio = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
     _carregar();
+  }
+
+  @override
+  void dispose() {
+    _relogio?.cancel();
+    super.dispose();
   }
 
   Future<void> _carregar({int? lojaId}) async {
@@ -80,11 +102,6 @@ class _AcompanhamentoCampanhasPageState
     }
   }
 
-  String _data(Object? valor, String vazio) {
-    final data = HorarioBrasil.deTextoBrasil(valor);
-    return data == null ? vazio : DateFormat('dd/MM/yyyy HH:mm').format(data);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: ClubbarAppBar(
@@ -101,7 +118,7 @@ class _AcompanhamentoCampanhasPageState
       children: [
         const ClubbarPageHeader(
           titulo: 'Gerencial de campanhas',
-          subtitulo: 'Acompanhe a validade e a quantidade restante.',
+          subtitulo: 'Acompanhe as campanhas de produtos ativas.',
         ),
         if (_lojas.isNotEmpty)
           Padding(
@@ -142,54 +159,18 @@ class _AcompanhamentoCampanhasPageState
                 )
               : _lojas.isEmpty
               ? const Center(child: Text('Nenhum estabelecimento encontrado.'))
-              : _campanhas.isEmpty
+              : _campanhasAtivas.isEmpty
               ? const Center(
-                  child: Text(
-                    'Nenhuma campanha cadastrada neste estabelecimento.',
-                  ),
+                  child: Text('Nenhuma campanha ativa neste estabelecimento.'),
                 )
               : RefreshIndicator(
                   onRefresh: () => _carregar(),
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    itemCount: _campanhas.length,
+                    itemCount: _campanhasAtivas.length,
                     itemBuilder: (context, index) {
-                      final campanha = _campanhas[index];
-                      final limitado = campanha['qtlimite'] != null;
-                      final restantes = campanha['restantes'];
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${campanha['nmcampanha'] ?? 'Campanha'}',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 24,
-                                runSpacing: 8,
-                                children: [
-                                  Text(
-                                    'Início: ${_data(campanha['dthrinicio'], 'Não informado')}',
-                                  ),
-                                  Text(
-                                    'Fim: ${_data(campanha['dthrfim'], 'Sem data final')}',
-                                  ),
-                                  Text(
-                                    !limitado
-                                        ? 'Sem limite'
-                                        : restantes == null
-                                        ? 'Restantes: indisponível'
-                                        : 'Restantes: $restantes',
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                      return CampanhaGerencialCard(
+                        campanha: _campanhasAtivas[index],
                       );
                     },
                   ),
@@ -198,4 +179,163 @@ class _AcompanhamentoCampanhasPageState
       ],
     ),
   );
+}
+
+class CampanhaGerencialCard extends StatelessWidget {
+  const CampanhaGerencialCard({super.key, required this.campanha});
+
+  final Map<String, dynamic> campanha;
+
+  String _data(Object? valor, String vazio) {
+    final data = HorarioBrasil.deTextoBrasil(valor);
+    return data == null ? vazio : DateFormat('dd/MM/yyyy HH:mm').format(data);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tipo = '${campanha['tipo'] ?? ''}'.toUpperCase();
+    final (tituloTipo, icone, cor) = switch (tipo) {
+      'CORTESIA' => (
+        'Cortesia',
+        Icons.card_giftcard_rounded,
+        const Color(0xFF168348),
+      ),
+      'COMPRE_GANHE' => (
+        'Compre e ganhe',
+        Icons.redeem_rounded,
+        const Color(0xFF9A6200),
+      ),
+      'PERCENTUAL' => (
+        'Desconto',
+        Icons.percent_rounded,
+        const Color(0xFF1769AA),
+      ),
+      'PACOTE' => (
+        'Promoção por quantidade',
+        Icons.local_offer_rounded,
+        const Color(0xFFB54C20),
+      ),
+      'ROLETA' => ('Roleta', Icons.casino_rounded, const Color(0xFF7340A2)),
+      _ => ('Promoção', Icons.local_offer_outlined, const Color(0xFF168348)),
+    };
+    final limite = campanha['qtlimite'];
+    final restantes = campanha['restantes'];
+    final condicao = switch (tipo) {
+      'COMPRE_GANHE' =>
+        'Ganhe: ${campanha['nmproduto_brinde'] ?? 'Produto não informado'}',
+      'PERCENTUAL' when campanha['percentual_desconto'] != null =>
+        'Desconto: ${campanha['percentual_desconto']}%',
+      'PACOTE'
+          when campanha['qtitenspacote'] != null &&
+              campanha['vrpacote'] != null =>
+        '${campanha['qtitenspacote']} por ${NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(num.tryParse('${campanha['vrpacote']}') ?? 0)}',
+      'ROLETA' => 'Descontos de 0%, 10% ou 20%',
+      _ => null,
+    };
+    final textoLimite = limite == null
+        ? 'Sem limite de quantidade'
+        : restantes == null
+        ? 'Quantidade restante indisponível'
+        : '$restantes de $limite restantes';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: cor.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icone, color: cor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${campanha['nmcampanha'] ?? 'Campanha'}',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tituloTipo,
+                        style: TextStyle(
+                          color: cor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE4F4E8),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Ativa',
+                    style: TextStyle(
+                      color: Color(0xFF176C38),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Produto: ${campanha['nmproduto'] ?? 'Não informado'}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            if (condicao != null) ...[
+              const SizedBox(height: 5),
+              Text(condicao),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 18,
+              runSpacing: 6,
+              children: [
+                Text(
+                  'Início: ${_data(campanha['dthrinicio'], 'Não informado')}',
+                ),
+                Text('Fim: ${_data(campanha['dthrfim'], 'Sem data final')}'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: cor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                textoLimite,
+                style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
