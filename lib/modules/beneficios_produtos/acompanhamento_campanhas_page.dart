@@ -459,6 +459,8 @@ class CampanhaGerencialCard extends StatelessWidget {
     };
     final limite = campanha['qtlimite'];
     final restantes = campanha['restantes'];
+    final confirmadas = int.tryParse('${campanha['utilizacoes_confirmadas']}');
+    final pendentes = int.tryParse('${campanha['utilizacoes_pendentes']}');
     final limiteNumerico = int.tryParse('$limite');
     final restantesNumerico = int.tryParse('$restantes');
     final esgotada = limiteNumerico != null && restantesNumerico == 0;
@@ -480,11 +482,11 @@ class CampanhaGerencialCard extends StatelessWidget {
       'ROLETA' => 'Descontos de 0%, 10% ou 20%',
       _ => null,
     };
-    final textoLimite = limite == null
+    final textoDisponiveis = limite == null
         ? 'Sem limite de quantidade'
         : restantes == null
-        ? 'Quantidade restante indisponível'
-        : '$restantes de $limite restantes';
+        ? 'Disponíveis: não informado'
+        : 'Disponíveis: $restantes';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -593,7 +595,7 @@ class CampanhaGerencialCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          textoLimite,
+                          textoDisponiveis,
                           style: TextStyle(
                             color: cor,
                             fontWeight: FontWeight.w600,
@@ -602,6 +604,27 @@ class CampanhaGerencialCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 5),
+                  Text(
+                    confirmadas == null
+                        ? 'Utilizadas: não informado'
+                        : 'Utilizadas: $confirmadas',
+                    style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+                  ),
+                  if (limite != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Limite da campanha: $limite',
+                      style: TextStyle(color: cor, fontSize: 12),
+                    ),
+                  ],
+                  if (pendentes != null && pendentes > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Em andamento: $pendentes',
+                      style: TextStyle(color: cor, fontSize: 12),
+                    ),
+                  ],
                   if (proporcao != null) ...[
                     const SizedBox(height: 9),
                     ClipRRect(
@@ -614,10 +637,10 @@ class CampanhaGerencialCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (tipo == 'COMPRE_GANHE' && limite != null) ...[
+                  if (pendentes != null && pendentes > 0 && limite != null) ...[
                     const SizedBox(height: 5),
                     Text(
-                      'O saldo considera reservas em andamento.',
+                      'Em andamento inclui reservas ou pagamentos pendentes.',
                       style: TextStyle(color: cor, fontSize: 11),
                     ),
                   ],

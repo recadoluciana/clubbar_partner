@@ -51,6 +51,8 @@ void main() {
               'dthrfim': '2026-12-07T12:00:00',
               'qtlimite': 10,
               'restantes': 4,
+              'utilizacoes_confirmadas': 3,
+              'utilizacoes_pendentes': 3,
             },
           ),
         ),
@@ -60,7 +62,10 @@ void main() {
     expect(find.text('Ganhe: Heineken grátis'), findsOneWidget);
     expect(find.text('Início: 01/12/2026 18:45'), findsOneWidget);
     expect(find.text('Fim: 07/12/2026 12:00'), findsOneWidget);
-    expect(find.text('4 de 10 restantes'), findsOneWidget);
+    expect(find.text('Disponíveis: 4'), findsOneWidget);
+    expect(find.text('Utilizadas: 3'), findsOneWidget);
+    expect(find.text('Em andamento: 3'), findsOneWidget);
+    expect(find.text('Limite da campanha: 10'), findsOneWidget);
   });
 
   testWidgets('cartão compacto distingue campanha esgotada de sem limite', (
@@ -100,7 +105,7 @@ void main() {
       ),
     );
     expect(find.text('Esgotada'), findsOneWidget);
-    expect(find.text('0 de 10 restantes'), findsOneWidget);
+    expect(find.text('Disponíveis: 0'), findsOneWidget);
     expect(find.text('Sem limite de quantidade'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
