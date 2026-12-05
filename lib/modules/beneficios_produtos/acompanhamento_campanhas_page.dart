@@ -7,8 +7,8 @@ import 'package:intl/intl.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/api_service.dart';
 import '../../core/utils/horario_brasil.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
-import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/loja.dart';
 import 'beneficios_produtos_page.dart' show campanhaAtivaNoHorario;
 
@@ -39,6 +39,8 @@ class _AcompanhamentoCampanhasPageState
   String? _erro;
   int _requisicao = 0;
   Timer? _relogio;
+  String _pesquisa = '';
+  DateTime? _atualizadoEm;
 
   List<Map<String, dynamic>> get _campanhasAtivas =>
       campanhasGerenciaisAtivas(_campanhas, HorarioBrasil.agora());
@@ -88,6 +90,7 @@ class _AcompanhamentoCampanhasPageState
         _lojas = lojas;
         _lojaId = selecionada;
         _campanhas = campanhas;
+        _atualizadoEm = HorarioBrasil.agora();
       });
     } catch (_) {
       if (!mounted || requisicao != _requisicao) return;
@@ -114,11 +117,50 @@ class _AcompanhamentoCampanhasPageState
         ),
       ],
     ),
+    backgroundColor: const Color(0xFFF3F6F3),
     body: Column(
       children: [
-        const ClubbarPageHeader(
-          titulo: 'Gerencial de campanhas',
-          subtitulo: 'Acompanhe as campanhas de produtos ativas.',
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF103F2C), Color(0xFF1A7750)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(24),
+              bottomRight: Radius.circular(24),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'VISÃO GERENCIAL',
+                style: TextStyle(
+                  color: Color(0xFFAEE8C7),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Campanhas',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Acompanhe as promoções ativas da sua loja.',
+                style: TextStyle(color: Color(0xFFDCF3E5)),
+              ),
+            ],
+          ),
         ),
         if (_lojas.isNotEmpty)
           Padding(
@@ -159,22 +201,219 @@ class _AcompanhamentoCampanhasPageState
                 )
               : _lojas.isEmpty
               ? const Center(child: Text('Nenhum estabelecimento encontrado.'))
-              : _campanhasAtivas.isEmpty
-              ? const Center(
-                  child: Text('Nenhuma campanha ativa neste estabelecimento.'),
-                )
               : RefreshIndicator(
                   onRefresh: () => _carregar(),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    itemCount: _campanhasAtivas.length,
-                    itemBuilder: (context, index) {
-                      return CampanhaGerencialCard(
-                        campanha: _campanhasAtivas[index],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final ativas = _campanhasAtivas;
+                      final termo = normalizarTextoBusca(_pesquisa);
+                      final filtradas = ativas
+                          .where(
+                            (campanha) => normalizarTextoBusca(
+                              '${campanha['nmcampanha'] ?? ''} ${campanha['nmproduto'] ?? ''} ${campanha['nmproduto_brinde'] ?? ''}',
+                            ).contains(termo),
+                          )
+                          .toList();
+                      final agora = HorarioBrasil.agora();
+                      final encerram = ativas.where((campanha) {
+                        final fim = HorarioBrasil.deTextoBrasil(
+                          campanha['dthrfim'],
+                        );
+                        return fim != null &&
+                            !fim.isBefore(agora) &&
+                            fim.difference(agora) <= const Duration(hours: 48);
+                      }).length;
+                      final esgotadas = ativas
+                          .where(
+                            (campanha) =>
+                                campanha['qtlimite'] != null &&
+                                int.tryParse('${campanha['restantes']}') == 0,
+                          )
+                          .length;
+                      final colunas = constraints.maxWidth >= 1100
+                          ? 3
+                          : constraints.maxWidth >= 700
+                          ? 2
+                          : 1;
+                      final largura =
+                          (constraints.maxWidth - 32 - (colunas - 1) * 12) /
+                          colunas;
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ResumoCampanha(
+                                  valor: '${ativas.length}',
+                                  rotulo: 'Ativas',
+                                  icone: Icons.campaign_outlined,
+                                  cor: const Color(0xFF168348),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _ResumoCampanha(
+                                  valor: '$encerram',
+                                  rotulo: 'Terminando\nem 48h',
+                                  icone: Icons.schedule_rounded,
+                                  cor: const Color(0xFFB47312),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _ResumoCampanha(
+                                  valor: '$esgotadas',
+                                  rotulo: 'Esgotadas',
+                                  icone: Icons.inventory_2_outlined,
+                                  cor: const Color(0xFFB24A35),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          TextField(
+                            onChanged: (valor) =>
+                                setState(() => _pesquisa = valor),
+                            decoration: InputDecoration(
+                              hintText: 'Buscar campanha ou produto',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE0E8E2),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE0E8E2),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Campanhas ativas',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFF183E2C),
+                                      ),
+                                ),
+                              ),
+                              Text(
+                                '${filtradas.length} ${filtradas.length == 1 ? 'campanha' : 'campanhas'}',
+                                style: const TextStyle(
+                                  color: Color(0xFF697B70),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_atualizadoEm != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Atualizado às ${DateFormat('HH:mm').format(_atualizadoEm!)}',
+                              style: const TextStyle(
+                                color: Color(0xFF75867A),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          if (filtradas.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 40,
+                                horizontal: 12,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  ativas.isEmpty
+                                      ? 'Nenhuma campanha ativa neste estabelecimento.'
+                                      : 'Nenhuma campanha encontrada para essa busca.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            )
+                          else
+                            Wrap(
+                              spacing: 12,
+                              children: filtradas
+                                  .map(
+                                    (campanha) => SizedBox(
+                                      width: largura,
+                                      child: CampanhaGerencialCard(
+                                        campanha: campanha,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                        ],
                       );
                     },
                   ),
                 ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ResumoCampanha extends StatelessWidget {
+  const _ResumoCampanha({
+    required this.valor,
+    required this.rotulo,
+    required this.icone,
+    required this.cor,
+  });
+  final String valor;
+  final String rotulo;
+  final IconData icone;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 112,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE5EDE7)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icone, color: cor, size: 19),
+        const SizedBox(height: 4),
+        Text(
+          valor,
+          style: TextStyle(
+            color: cor,
+            fontSize: 23,
+            height: 1,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: Text(
+            rotulo,
+            maxLines: 2,
+            style: const TextStyle(
+              color: Color(0xFF68786D),
+              fontSize: 11,
+              height: 1.15,
+            ),
+          ),
         ),
       ],
     ),
@@ -220,6 +459,15 @@ class CampanhaGerencialCard extends StatelessWidget {
     };
     final limite = campanha['qtlimite'];
     final restantes = campanha['restantes'];
+    final limiteNumerico = int.tryParse('$limite');
+    final restantesNumerico = int.tryParse('$restantes');
+    final esgotada = limiteNumerico != null && restantesNumerico == 0;
+    final proporcao =
+        limiteNumerico != null &&
+            limiteNumerico > 0 &&
+            restantesNumerico != null
+        ? (restantesNumerico / limiteNumerico).clamp(0.0, 1.0)
+        : null;
     final condicao = switch (tipo) {
       'COMPRE_GANHE' =>
         'Ganhe: ${campanha['nmproduto_brinde'] ?? 'Produto não informado'}',
@@ -241,8 +489,12 @@ class CampanhaGerencialCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       color: Colors.white,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFE0EAE3)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -286,13 +538,17 @@ class CampanhaGerencialCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE4F4E8),
+                    color: esgotada
+                        ? const Color(0xFFFCEDE8)
+                        : const Color(0xFFE4F4E8),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'Ativa',
+                  child: Text(
+                    esgotada ? 'Esgotada' : 'Ativa',
                     style: TextStyle(
-                      color: Color(0xFF176C38),
+                      color: esgotada
+                          ? const Color(0xFFA03C26)
+                          : const Color(0xFF176C38),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -328,9 +584,44 @@ class CampanhaGerencialCard extends StatelessWidget {
                 color: cor.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                textoLimite,
-                style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.inventory_2_outlined, size: 17, color: cor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          textoLimite,
+                          style: TextStyle(
+                            color: cor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (proporcao != null) ...[
+                    const SizedBox(height: 9),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: proporcao,
+                        minHeight: 5,
+                        backgroundColor: cor.withValues(alpha: 0.16),
+                        valueColor: AlwaysStoppedAnimation<Color>(cor),
+                      ),
+                    ),
+                  ],
+                  if (tipo == 'COMPRE_GANHE' && limite != null) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      'O saldo considera reservas em andamento.',
+                      style: TextStyle(color: cor, fontSize: 11),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
