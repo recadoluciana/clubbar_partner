@@ -36,6 +36,7 @@ import '../ingressos/catalogo_ingressos_partner_page.dart';
 import '../entregas/pedidos_entrega_page.dart';
 import '../reconciliacao_cancelamentos/reconciliacao_cancelamentos_page.dart';
 import '../beneficios_produtos/beneficios_produtos_page.dart';
+import '../beneficios_produtos/acompanhamento_campanhas_page.dart';
 import '../promocoes/campanhas_promocionais_page.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -843,6 +844,25 @@ class _DashboardPageState extends State<DashboardPage> {
                               titulo: 'Gerencial - Produtos',
                               icone: Icons.analytics_rounded,
                               filhos: [
+                                _opcao(
+                                  titulo: 'Acompanhamento de campanhas',
+                                  subtitulo:
+                                      'Consulte a validade e a quantidade restante das campanhas.',
+                                  icone: Icons.campaign_outlined,
+                                  onTap:
+                                      _podeVerGerencial &&
+                                          _organizacaoId != null
+                                      ? () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                AcompanhamentoCampanhasPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
                                 _opcao(
                                   titulo: 'Produtos vendidos / entregues',
                                   subtitulo:
