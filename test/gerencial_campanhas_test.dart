@@ -62,4 +62,46 @@ void main() {
     expect(find.text('Fim: 07/12/2026 12:00'), findsOneWidget);
     expect(find.text('4 de 10 restantes'), findsOneWidget);
   });
+
+  testWidgets('cartão compacto distingue campanha esgotada de sem limite', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                CampanhaGerencialCard(
+                  campanha: {
+                    'nmcampanha':
+                        'Oferta com nome comprido para o estabelecimento',
+                    'tipo': 'CORTESIA',
+                    'nmproduto': 'Produto',
+                    'qtlimite': 10,
+                    'restantes': 0,
+                  },
+                ),
+                CampanhaGerencialCard(
+                  campanha: {
+                    'nmcampanha': 'Sem limite',
+                    'tipo': 'CORTESIA',
+                    'nmproduto': 'Produto',
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Esgotada'), findsOneWidget);
+    expect(find.text('0 de 10 restantes'), findsOneWidget);
+    expect(find.text('Sem limite de quantidade'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
