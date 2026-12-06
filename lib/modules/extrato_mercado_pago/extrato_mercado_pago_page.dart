@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/repositories/loja_repository.dart';
-import '../../core/config/api_config.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/utils/horario_brasil.dart';
@@ -25,6 +24,8 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
   List<Loja> _lojas = [];
   List<dynamic> _pagamentos = [];
   List<dynamic> _contas = [];
+  List<Map<String, dynamic>> _titulares = [];
+  int? _titularId;
   int? _contaId;
   Map<String, dynamic>? _contaAtual;
   int? _lojaId;
@@ -328,24 +329,36 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
       _organizacaoId = await StorageService.getOrganizacaoId();
       if (_organizacaoId == null) throw Exception('Empresa não identificada.');
       _lojas = await LojaRepository().listar(_organizacaoId!);
-      final salva = await StorageService.getLojaId();
-      _lojaId = _lojas.any((loja) => loja.lojaId == salva)
-          ? salva
-          : _lojas.firstOrNull?.lojaId;
-      if (_lojaId == null) {
-        throw Exception('Nenhum estabelecimento disponível.');
+      final resposta = await ApiService.get(
+        '/titular-financeiro/organizacao/$_organizacaoId/todos',
+      );
+      if (resposta.statusCode != 200) {
+        throw Exception('Não foi possível carregar os titulares financeiros.');
       }
-      if (_lojas.length > 1) {
-        if (mounted) {
-          setState(() {
-            _selecionandoLoja = true;
-            _carregando = false;
-          });
-        }
-      } else {
-        await _carregarContas();
-        if (!mounted) return;
-        await _carregar();
+      _titulares = (jsonDecode(resposta.body) as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .where(
+            (item) => _lojas.any(
+              (loja) =>
+                  loja.titularFinanceiroId == item['titularfinanceiro_id'],
+            ),
+          )
+          .toList();
+      if (_titulares.isEmpty) {
+        throw Exception(
+          'Nenhum titular financeiro com estabelecimento associado.',
+        );
+      }
+      if (_titulares.length == 1) {
+        await _selecionarTitular(
+          _titulares.first['titularfinanceiro_id'] as int,
+        );
+      } else if (mounted) {
+        setState(() {
+          _selecionandoLoja = true;
+          _carregando = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -390,10 +403,15 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
         Text(
           'Titular da conta: ${_nomeTitularConta?.trim().isNotEmpty == true ? _nomeTitularConta : 'Não disponível'}',
         ),
+        const SizedBox(height: 8),
+        const Text(
+          'Vendas do Clubbar dos estabelecimentos atualmente associados a este titular, na conta indicada.',
+          style: TextStyle(fontSize: 12),
+        ),
         if (outrasContas) ...[
           const SizedBox(height: 8),
           const Text(
-            'Este extrato apresenta somente a conta indicada; movimentações de outras contas vinculadas anteriormente não estão incluídas.',
+            'Este extrato apresenta apenas as vendas da conta atual; movimentações de contas anteriores não estão incluídas.',
             style: TextStyle(fontSize: 12),
           ),
         ],
@@ -415,6 +433,7 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
             '/titular-financeiro/organizacao/$_organizacaoId/extrato-mercado-pago',
         queryParameters: {
           'loja_id': '$_lojaId',
+          'titularfinanceiro_id': '$_titularId',
           'data_inicio': data.format(_inicio),
           'data_fim': data.format(_fim),
           'offset': '$_offset',
@@ -457,9 +476,13 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
     }
   }
 
-  Future<void> _selecionarLoja(int lojaId) async {
+  Future<void> _selecionarTitular(int titularId) async {
+    final loja = _lojas.firstWhere(
+      (item) => item.titularFinanceiroId == titularId,
+    );
     setState(() {
-      _lojaId = lojaId;
+      _titularId = titularId;
+      _lojaId = loja.lojaId;
       _offset = 0;
       _selecionandoLoja = false;
       _carregando = true;
@@ -508,22 +531,6 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
     if (!_selecionandoLoja && _lojaId != null) await _carregar();
   }
 
-  Widget _logoLoja(Loja loja) {
-    final url = ApiConfig.buildUrl(loja.urllogoloja ?? '');
-    const fallback = Icon(Icons.storefront_outlined);
-    if (url.isEmpty) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        url,
-        width: 44,
-        height: 44,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: ClubbarAppBar(
@@ -540,7 +547,7 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
         ),
       ],
       onVoltar: () {
-        if (!_selecionandoLoja && _lojas.length > 1) {
+        if (!_selecionandoLoja && _titulares.length > 1) {
           setState(() => _selecionandoLoja = true);
         } else {
           Navigator.maybePop(context);
@@ -554,12 +561,15 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
             mostrarVoltar: false,
             titulo: 'Extrato Mercado Pago',
             subtitulo: _selecionandoLoja
-                ? 'Pagamentos da conta conectada'
-                : _lojas
-                          .where((loja) => loja.lojaId == _lojaId)
-                          .firstOrNull
-                          ?.nmloja ??
-                      'Pagamentos da conta conectada',
+                ? 'Selecione o titular financeiro'
+                : _titulares
+                          .where(
+                            (item) =>
+                                item['titularfinanceiro_id'] == _titularId,
+                          )
+                          .firstOrNull?['nmrazaosocial']
+                          ?.toString() ??
+                      'Pagamentos por titular financeiro',
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -577,16 +587,18 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
           Expanded(
             child: _carregando
                 ? const Center(child: CircularProgressIndicator())
-                : _lojas.isEmpty
+                : _titulares.isEmpty
                 ? Center(
-                    child: Text(_erro ?? 'Nenhum estabelecimento disponível.'),
+                    child: Text(
+                      _erro ?? 'Nenhum titular financeiro disponível.',
+                    ),
                   )
                 : _selecionandoLoja
                 ? ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
                       const Text(
-                        'Selecione o estabelecimento',
+                        'Selecione o titular financeiro',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -594,31 +606,30 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Consulte o extrato de qualquer estabelecimento, ativo ou inativo.',
+                        'Consulte as vendas dos estabelecimentos associados à conta do titular.',
                       ),
                       const SizedBox(height: 16),
-                      ..._lojas.map(
-                        (loja) => Card(
+                      ..._titulares.map((titular) {
+                        final id = titular['titularfinanceiro_id'] as int;
+                        final lojas = _lojas
+                            .where((loja) => loja.titularFinanceiroId == id)
+                            .map((loja) => loja.nmloja)
+                            .join(', ');
+                        return Card(
                           child: ListTile(
-                            leading: _logoLoja(loja),
-                            title: Text(loja.nmloja),
-                            subtitle: Text(
-                              (loja.sitloja ?? '').toUpperCase() == 'ATIVA'
-                                  ? 'Ativo'
-                                  : 'Inativo',
-                              style: TextStyle(
-                                color:
-                                    (loja.sitloja ?? '').toUpperCase() ==
-                                        'ATIVA'
-                                    ? Colors.green.shade700
-                                    : Colors.red.shade700,
-                              ),
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.person_outline),
                             ),
+                            title: Text(
+                              titular['nmrazaosocial']?.toString() ??
+                                  'Titular financeiro',
+                            ),
+                            subtitle: Text(lojas),
                             trailing: const Icon(Icons.chevron_right),
-                            onTap: () => _selecionarLoja(loja.lojaId),
+                            onTap: () => _selecionarTitular(id),
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                     ],
                   )
                 : ListView(
@@ -664,6 +675,20 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(_descricaoLancamento(item)),
+                                            if (_lojas
+                                                    .where(
+                                                      (loja) =>
+                                                          loja.lojaId ==
+                                                          item['loja_id'],
+                                                    )
+                                                    .firstOrNull
+                                                case final loja?)
+                                              Text(
+                                                'Estabelecimento: ${loja.nmloja}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
                                             Wrap(
                                               crossAxisAlignment:
                                                   WrapCrossAlignment.center,
