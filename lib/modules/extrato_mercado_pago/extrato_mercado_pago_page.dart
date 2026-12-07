@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/api_service.dart';
@@ -9,7 +11,10 @@ import '../../core/services/storage_service.dart';
 import '../../core/utils/horario_brasil.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../models/loja.dart';
+import '../cardapio/baixar_pdf.dart';
+import 'extrato_mercado_pago_pdf.dart';
 
 class ExtratoMercadoPagoPage extends StatefulWidget {
   const ExtratoMercadoPagoPage({super.key});
@@ -33,6 +38,7 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
   int _offset = 0;
   bool _mais = false;
   bool _carregando = true;
+  bool _exportando = false;
   bool _selecionandoLoja = false;
   String? _erro;
   String? _nomeTitularConta;
@@ -531,6 +537,54 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
     if (!_selecionandoLoja && _lojaId != null) await _carregar();
   }
 
+  Future<void> _exportarPdf() async {
+    if (_exportando || _organizacaoId == null || _lojaId == null ||
+        _titularId == null || _contaId == null) {
+      return;
+    }
+    final organizacao = _organizacaoId!;
+    final loja = _lojaId!;
+    final titularId = _titularId!;
+    final conta = _contaId!;
+    final inicio = _inicio;
+    final fim = _fim;
+    final titular = _titulares.where((t) => t['titularfinanceiro_id'] == titularId)
+        .firstOrNull?['nmrazaosocial']?.toString() ?? 'Titular financeiro';
+    final lojas = {for (final item in _lojas) item.lojaId: item.nmloja};
+    setState(() => _exportando = true);
+    try {
+      final dataApi = DateFormat('yyyy-MM-dd');
+      final extrato = await coletarExtratoCompleto((offset) async {
+        final uri = Uri(path: '/titular-financeiro/organizacao/$organizacao/extrato-mercado-pago', queryParameters: {
+          'loja_id': '$loja', 'titularfinanceiro_id': '$titularId', 'conta_id': '$conta',
+          'data_inicio': dataApi.format(inicio), 'data_fim': dataApi.format(fim), 'offset': '$offset',
+        });
+        final resposta = await ApiService.get(uri.toString());
+        final dados = jsonDecode(resposta.body);
+        if (resposta.statusCode != 200 || dados is! Map<String, dynamic>) {
+          throw Exception(dados is Map ? (dados['detail'] ?? 'Não foi possível consultar o extrato.') : 'Não foi possível consultar o extrato.');
+        }
+        if ((dados['conta_extrato'] as Map?)?['id'] != conta) {
+          throw Exception('A conta selecionada mudou. Atualize o extrato e tente novamente.');
+        }
+        return dados;
+      });
+      final periodo = '${DateFormat('dd/MM/yyyy').format(inicio)} a ${DateFormat('dd/MM/yyyy').format(fim)}';
+      final pdf = await ExtratoMercadoPagoPdf().gerar(extrato: extrato, titular: titular, periodo: periodo, lojas: lojas);
+      final nome = 'extrato-mercado-pago-${dataApi.format(inicio)}-${dataApi.format(fim)}.pdf';
+      if (kIsWeb) {
+        baixarPdf(pdf, nome);
+        if (mounted) AppSnackBar.info(context, 'Download solicitado. Confira os downloads do navegador.');
+      } else {
+        await Printing.sharePdf(bytes: pdf, filename: nome);
+      }
+    } catch (erro) {
+      if (mounted) AppSnackBar.erro(context, erro.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: ClubbarAppBar(
@@ -573,15 +627,23 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [OutlinedButton.icon(
                 onPressed: _carregando ? null : _periodo,
                 icon: const Icon(Icons.calendar_month_outlined, size: 18),
                 label: Text(
                   'Período: ${DateFormat('dd/MM/yyyy').format(_inicio)} a ${DateFormat('dd/MM/yyyy').format(_fim)}',
                 ),
               ),
+              OutlinedButton.icon(
+                onPressed: _carregando || _exportando || _selecionandoLoja || _erro != null || _contaId == null ? null : _exportarPdf,
+                icon: _exportando
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: Text(_exportando ? 'Gerando PDF...' : 'Exportar PDF'),
+              )],
             ),
           ),
           Expanded(
