@@ -68,6 +68,8 @@ class CompraProduto {
   final double? liquidoEstimado;
   final double? valorAposComissao;
   final bool retirado;
+  final bool expirado;
+  final DateTime? dataValidade;
   final DateTime? dataRetirada;
   final String responsavelRetirada;
   final bool cortesia;
@@ -87,6 +89,8 @@ class CompraProduto {
     this.valorAposComissao,
     required this.dataCompra,
     required this.retirado,
+    this.expirado = false,
+    this.dataValidade,
     required this.dataRetirada,
     required this.responsavelRetirada,
     required this.cortesia,
@@ -107,6 +111,8 @@ class CompraProduto {
     valorAposComissao: (json['valor_apos_comissao'] as num?)?.toDouble(),
     dataCompra: HorarioBrasil.deTextoBrasil(json['dtcompra']) ?? DateTime(1970),
     retirado: json['retirado'] == true,
+    expirado: json['expirado'] == true,
+    dataValidade: DateTime.tryParse(json['data_validade']?.toString() ?? ''),
     dataRetirada: HorarioBrasil.deTextoBrasil(json['dtretirada']),
     responsavelRetirada: json['responsavel_retirada']?.toString() ?? '',
     cortesia: json['cortesia'] == true,
