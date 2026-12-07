@@ -24,6 +24,7 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
   final _repo = AcompanhamentoVendasRepository();
   final _lojaRepository = LojaRepository();
   final _data = DateFormat('dd/MM/yyyy HH:mm', 'pt_BR');
+  final _moeda = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 
   List<CompraProduto> _compras = const [];
   List<CompraProduto> _comprasResumo = const [];
@@ -321,10 +322,13 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
       (soma, compra) => soma + compra.quantidade,
     );
     final pendentes = comprasResumo
-        .where((compra) => !compra.retirado)
+        .where((compra) => !compra.retirado && !compra.expirado)
         .fold(0, (soma, compra) => soma + compra.quantidade);
     final retirados = comprasResumo
         .where((compra) => compra.retirado)
+        .fold(0, (soma, compra) => soma + compra.quantidade);
+    final expirados = comprasResumo
+        .where((compra) => compra.expirado && !compra.retirado)
         .fold(0, (soma, compra) => soma + compra.quantidade);
 
     return PopScope(
@@ -419,29 +423,70 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                _resumo(
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final vendidos = _resumo(
                                   'Unidades vendidas',
                                   compradas,
                                   ClubbarColors.info,
                                   'TODOS',
-                                ),
-                                const SizedBox(width: 10),
-                                _resumo(
+                                );
+                                final aEntregar = _resumo(
                                   'Unidades a entregar',
                                   pendentes,
                                   ClubbarColors.aviso,
                                   'PENDENTES',
-                                ),
-                                const SizedBox(width: 10),
-                                _resumo(
+                                );
+                                final entregues = _resumo(
                                   'Unidades entregues',
                                   retirados,
                                   ClubbarColors.sucesso,
                                   'RETIRADOS',
-                                ),
-                              ],
+                                );
+                                final vencidos = _resumo(
+                                  'Unidades expiradas',
+                                  expirados,
+                                  ClubbarColors.erro,
+                                  'EXPIRADOS',
+                                );
+                                if (constraints.maxWidth < 600) {
+                                  return Column(
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          vendidos,
+                                          const SizedBox(width: 10),
+                                          aEntregar,
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          entregues,
+                                          const SizedBox(width: 10),
+                                          vencidos,
+                                        ],
+                                      ),
+                                    ],
+                                  );
+                                }
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    vendidos,
+                                    const SizedBox(width: 10),
+                                    aEntregar,
+                                    const SizedBox(width: 10),
+                                    entregues,
+                                    const SizedBox(width: 10),
+                                    vencidos,
+                                  ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 16),
                             Text(
@@ -505,6 +550,13 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               fontWeight: FontWeight.w700,
                                             ),
                                           ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Valor unitário: ${_moeda.format(compra.precoUnitario)}${compra.quantidade > 1 ? ' • Total: ${_moeda.format(compra.valorTotal)}' : ''}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                           if (compra.emailCliente.isNotEmpty)
                                             Text(
                                               compra.emailCliente,
@@ -533,12 +585,18 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               _badge(
                                                 texto: compra.retirado
                                                     ? 'Entregue'
+                                                    : compra.expirado
+                                                    ? 'Expirado'
                                                     : 'Aguardando entrega',
                                                 cor: compra.retirado
                                                     ? ClubbarColors.sucesso
+                                                    : compra.expirado
+                                                    ? ClubbarColors.erro
                                                     : ClubbarColors.aviso,
                                                 icone: compra.retirado
                                                     ? Icons.check_circle_rounded
+                                                    : compra.expirado
+                                                    ? Icons.event_busy_rounded
                                                     : Icons.inventory_2_rounded,
                                               ),
                                               Text(
@@ -549,6 +607,18 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               ),
                                             ],
                                           ),
+                                          if (compra.expirado &&
+                                              compra.dataValidade != null) ...[
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              'Válido até ${DateFormat('dd/MM/yyyy').format(compra.dataValidade!)}',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: ClubbarColors
+                                                    .textoSecundario,
+                                              ),
+                                            ),
+                                          ],
                                           if (compra.retirado &&
                                               compra.dataRetirada != null) ...[
                                             const SizedBox(height: 5),
