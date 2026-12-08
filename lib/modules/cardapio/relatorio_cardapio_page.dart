@@ -37,6 +37,7 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
   List<Map<String, dynamic>> _cardapios = [];
   int? _lojaId;
   int? _cardapioId;
+  int? _versaoId;
   bool _carregando = true;
   bool _gerando = false;
   Uint8List? _pdfPronto;
@@ -71,6 +72,7 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     setState(() {
       _lojaId = lojaId;
       _cardapioId = null;
+      _versaoId = null;
       _pdfPronto = null;
       _nomePdf = null;
       _cardapios = [];
@@ -84,15 +86,10 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
       final cardapios = await _cardapioRepo.listar(lojaId);
       if (!mounted || _lojaId != lojaId) return;
       setState(() {
-        _cardapios = cardapios
-            .where(
-              (c) =>
-                  '${c['sitcardapio']}' == 'ATIVO' &&
-                  _versaoPublicada(c) != null,
-            )
-            .toList();
+        _cardapios = cardapios;
         if (_cardapios.length == 1) {
           _cardapioId = int.tryParse('${_cardapios.first['cardapio_id']}');
+          _selecionarVersaoInicial(_cardapios.first);
         }
       });
     } catch (erro) {
@@ -105,6 +102,30 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     } finally {
       if (mounted && _lojaId == lojaId) setState(() => _carregando = false);
     }
+  }
+
+  List<Map<String, dynamic>> _versoes(Map<String, dynamic> cardapio) =>
+      (cardapio['versoes'] as List? ?? const [])
+          .map((v) => Map<String, dynamic>.from(v as Map))
+          .toList();
+
+  void _selecionarVersaoInicial(Map<String, dynamic> cardapio) {
+    final versoes = _versoes(cardapio);
+    final versao =
+        _versaoPublicada(cardapio) ?? (versoes.isEmpty ? null : versoes.first);
+    _versaoId = int.tryParse('${versao?['cardapioversao_id']}');
+  }
+
+  String _nomeVersao(Map<String, dynamic> versao) {
+    final status = switch ('${versao['statusversao']}') {
+      'RASCUNHO' => 'Rascunho',
+      'PUBLICADA' => 'Publicada',
+      'PROGRAMADA' => 'Programada',
+      'SUBSTITUIDA' => 'Substituída',
+      'CANCELADA' => 'Cancelada',
+      _ => '${versao['statusversao']}',
+    };
+    return 'Versão ${versao['nrversao']} — $status';
   }
 
   Map<String, dynamic>? _versaoPublicada(Map<String, dynamic> cardapio) {
@@ -125,7 +146,8 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
   }
 
   Future<void> _gerarPdf() async {
-    if (_lojaId == null || _cardapioId == null || _gerando) return;
+    if (_lojaId == null || _cardapioId == null || _versaoId == null || _gerando)
+      return;
     setState(() {
       _gerando = true;
       _pdfPronto = null;
@@ -139,18 +161,16 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
         orElse: () =>
             throw Exception('O cardápio não está mais disponível nesta loja.'),
       );
-      final versao = _versaoPublicada(cardapio);
-      if (versao == null) {
-        throw Exception('Este cardápio não tem versão publicada vigente.');
-      }
+      final versao = _versoes(cardapio).firstWhere(
+        (v) => int.tryParse('${v['cardapioversao_id']}') == _versaoId,
+        orElse: () =>
+            throw Exception('A versão selecionada não está mais disponível.'),
+      );
       final conteudo = await _cardapioRepo.consultarVersao(
         int.parse('${versao['cardapioversao_id']}'),
         lojaId: loja.lojaId,
       );
-      if (!const [
-        'PUBLICADA',
-        'PROGRAMADA',
-      ].contains('${conteudo['statusversao']}')) {
+      if ('${conteudo['statusversao']}' != '${versao['statusversao']}') {
         throw Exception(
           'O cardápio foi atualizado. Atualize a tela e tente novamente.',
         );
@@ -207,7 +227,7 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
       }
       final pdf = await RelatorioCardapioPdf().gerar(
         loja.nmloja,
-        '${cardapio['nmcardapio']}',
+        '${cardapio['nmcardapio']} | ${_nomeVersao(versao)}',
         categorias,
         ofertas,
         imagensBaixadas,
@@ -236,12 +256,20 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     try {
       if (kIsWeb) {
         baixarPdf(pdf, nome);
-        if (mounted) AppSnackBar.info(context, 'Download solicitado. Confira os downloads do navegador.');
+        if (mounted)
+          AppSnackBar.info(
+            context,
+            'Download solicitado. Confira os downloads do navegador.',
+          );
       } else {
         await Printing.sharePdf(bytes: pdf, filename: nome);
       }
     } catch (_) {
-      if (mounted) AppSnackBar.erro(context, 'Não foi possível baixar o PDF. Tente novamente.');
+      if (mounted)
+        AppSnackBar.erro(
+          context,
+          'Não foi possível baixar o PDF. Tente novamente.',
+        );
     }
   }
 
@@ -249,12 +277,22 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
     final pdf = _pdfPronto;
     if (pdf == null) return;
     try {
-      final abriu = await Printing.layoutPdf(name: _nomePdf ?? 'Cardapio.pdf', onLayout: (_) async => pdf);
+      final abriu = await Printing.layoutPdf(
+        name: _nomePdf ?? 'Cardapio.pdf',
+        onLayout: (_) async => pdf,
+      );
       if (!abriu && mounted) {
-        AppSnackBar.info(context, 'A impressão não foi concluída. Você também pode baixar o PDF.');
+        AppSnackBar.info(
+          context,
+          'A impressão não foi concluída. Você também pode baixar o PDF.',
+        );
       }
     } catch (_) {
-      if (mounted) AppSnackBar.erro(context, 'Não foi possível abrir a impressão. Baixe o PDF e tente novamente.');
+      if (mounted)
+        AppSnackBar.erro(
+          context,
+          'Não foi possível abrir a impressão. Baixe o PDF e tente novamente.',
+        );
     }
   }
 
@@ -266,7 +304,7 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
       children: [
         const ClubbarPageHeader(
           titulo: 'Imprimir cardápio',
-          subtitulo: 'Escolha a loja e o cardápio publicado',
+          subtitulo: 'Escolha a loja, o cardápio e a versão',
         ),
         Expanded(
           child: ListView(
@@ -303,7 +341,7 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
                 initialValue: _cardapioId,
                 isExpanded: true,
                 decoration: const InputDecoration(
-                  labelText: 'Cardápio publicado',
+                  labelText: 'Cardápio',
                   border: OutlineInputBorder(),
                 ),
                 items: _cardapios
@@ -321,6 +359,14 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
                     ? null
                     : (id) => setState(() {
                         _cardapioId = id;
+                        _versaoId = null;
+                        if (id != null) {
+                          _selecionarVersaoInicial(
+                            _cardapios.firstWhere(
+                              (c) => int.tryParse('${c['cardapio_id']}') == id,
+                            ),
+                          );
+                        }
                         _pdfPronto = null;
                         _nomePdf = null;
                       }),
@@ -328,11 +374,60 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
               if (!_carregando && _lojaId != null && _cardapios.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
-                  child: Text('Esta loja não possui cardápio publicado.'),
+                  child: Text('Esta loja não possui cardápios.'),
                 ),
+              if (_cardapioId != null) ...[
+                const SizedBox(height: 16),
+                Builder(
+                  builder: (context) {
+                    final cardapio = _cardapios.firstWhere(
+                      (c) => int.tryParse('${c['cardapio_id']}') == _cardapioId,
+                    );
+                    final versoes = _versoes(cardapio);
+                    if (versoes.isEmpty) {
+                      return const Text(
+                        'Este cardápio não possui versões para imprimir.',
+                      );
+                    }
+                    return DropdownButtonFormField<int>(
+                      key: ValueKey('versao-$_cardapioId-$_versaoId'),
+                      initialValue: _versaoId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Versão do cardápio',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: versoes
+                          .map(
+                            (versao) => DropdownMenuItem<int>(
+                              value: int.parse(
+                                '${versao['cardapioversao_id']}',
+                              ),
+                              child: Text(
+                                _nomeVersao(versao),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: _carregando || _gerando
+                          ? null
+                          : (id) => setState(() {
+                              _versaoId = id;
+                              _pdfPronto = null;
+                              _nomePdf = null;
+                            }),
+                    );
+                  },
+                ),
+              ],
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: _carregando || _gerando || _cardapioId == null
+                onPressed:
+                    _carregando ||
+                        _gerando ||
+                        _cardapioId == null ||
+                        _versaoId == null
                     ? null
                     : _gerarPdf,
                 icon: _gerando
@@ -342,20 +437,25 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.picture_as_pdf_outlined),
-                label: Text(
-                  _gerando ? 'Preparando PDF...' : 'Gerar PDF',
-                ),
+                label: Text(_gerando ? 'Preparando PDF...' : 'Gerar PDF'),
               ),
               if (_pdfPronto != null) ...[
                 const SizedBox(height: 20),
-                const Text('PDF pronto para baixar ou imprimir.',
-                    style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                const Text(
+                  'PDF pronto para baixar ou imprimir.',
+                  style: TextStyle(
+                    color: Colors.green,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 Text(_nomePdf!),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: _baixarPdf,
                   icon: const Icon(Icons.download),
-                  label: Text(kIsWeb ? 'Baixar PDF' : 'Salvar ou compartilhar PDF'),
+                  label: Text(
+                    kIsWeb ? 'Baixar PDF' : 'Salvar ou compartilhar PDF',
+                  ),
                 ),
                 OutlinedButton.icon(
                   onPressed: _imprimirPdf,
@@ -363,7 +463,9 @@ class _RelatorioCardapioPageState extends State<RelatorioCardapioPage> {
                   label: const Text('Imprimir PDF'),
                 ),
                 if (kIsWeb)
-                  const Text('O navegador define onde o arquivo será salvo. Confira seus downloads.'),
+                  const Text(
+                    'O navegador define onde o arquivo será salvo. Confira seus downloads.',
+                  ),
               ],
             ],
           ),
