@@ -57,6 +57,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   bool _rascunhoPossuiAlteracoes = false;
 
   int _id(Object? valor) => int.parse('$valor');
+  int? get _lojaAssociadaId => widget.loja.lojaId > 0 ? widget.loja.lojaId : null;
   double _valor(Object? valor) => double.tryParse('$valor') ?? 0;
   double _precoDaLoja(Map<String, dynamic> item) =>
       _valor(item['vrpreco_loja'] ?? item['vrpreco']);
@@ -96,7 +97,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
     setState(() => _carregando = true);
     try {
       final resultados = await Future.wait([
-        _repo.consultarVersao(_versaoEdicaoId, lojaId: widget.loja.lojaId),
+        _repo.consultarVersao(_versaoEdicaoId, lojaId: _lojaAssociadaId),
         _repo.listarCategoriasOrganizacao(widget.loja.organizacaoId),
         _repo.listarProdutosPadraoOrganizacao(widget.loja.organizacaoId),
       ]);
@@ -548,11 +549,12 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
   }
 
   void _definirPrecoLoja(int produtoId, double valor) {
-    _precosLojaPendentes[produtoId] = valor;
+    if (_lojaAssociadaId != null) _precosLojaPendentes[produtoId] = valor;
     for (final categoria in _categorias) {
       for (final item in _itens(categoria)) {
         if (_id(item['produto_id']) == produtoId) {
           item['vrpreco_loja'] = valor;
+          if (_lojaAssociadaId == null) item['vrpreco'] = valor;
         }
       }
     }
@@ -1197,7 +1199,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
       final conteudo = await _repo.salvarConteudo(
         _versaoEdicaoId,
         _payload(),
-        lojaId: widget.loja.lojaId,
+        lojaId: _lojaAssociadaId,
         precosLoja: precosSalvos,
       );
       for (final entry in precosSalvos.entries) {
@@ -1211,7 +1213,7 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
       try {
         conteudoLoja = await _repo.consultarVersao(
           _versaoEdicaoId,
-          lojaId: widget.loja.lojaId,
+          lojaId: _lojaAssociadaId,
         );
       } catch (_) {
         if (mounted) {
