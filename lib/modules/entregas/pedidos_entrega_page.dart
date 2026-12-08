@@ -55,9 +55,11 @@ class _PedidosEntregaPageState extends State<PedidosEntregaPage> {
       if (!mounted) return;
       setState(() {
         _lojas = lojas;
-        _selecionandoEstabelecimento = true;
-        _carregando = false;
+        _lojaIdSelecionada = lojas.isNotEmpty ? lojas.first.lojaId : null;
+        _selecionandoEstabelecimento = lojas.isEmpty;
+        _carregando = lojas.isNotEmpty;
       });
+      if (lojas.isNotEmpty) await _carregar();
     } catch (e) {
       if (mounted) {
         setState(() => _carregando = false);
@@ -67,7 +69,10 @@ class _PedidosEntregaPageState extends State<PedidosEntregaPage> {
   }
 
   Future<void> _carregar() async {
-    setState(() => _carregando = true);
+    setState(() {
+      _carregando = true;
+      _pedidos = const [];
+    });
     try {
       final usuarioId = await StorageService.getUsuarioId();
       if (usuarioId == null || usuarioId == 0) {
@@ -239,7 +244,7 @@ class _PedidosEntregaPageState extends State<PedidosEntregaPage> {
       actions: [
         IconButton(
           tooltip: 'Atualizar pedidos',
-          onPressed: _carregando ? null : _carregar,
+          onPressed: _carregando || _lojaIdSelecionada == null ? null : _carregar,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -248,8 +253,9 @@ class _PedidosEntregaPageState extends State<PedidosEntregaPage> {
       children: [
         ClubbarPageHeader(
           titulo: 'Pedidos para entrega',
-          subtitulo:
-              'Aceite o pedido e informe quando ele sair para o cliente.',
+          subtitulo: _lojas.where((loja) => loja.lojaId == _lojaIdSelecionada).isEmpty
+              ? 'Aceite o pedido e informe quando ele sair para o cliente.'
+              : '${_lojas.firstWhere((loja) => loja.lojaId == _lojaIdSelecionada).nmloja} • Aceite o pedido e informe quando ele sair para o cliente.',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
