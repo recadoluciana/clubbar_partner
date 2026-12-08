@@ -669,7 +669,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                 _opcao(
                                   titulo: 'Imprimir cardápio',
                                   subtitulo:
-                                      'Gere um PDF do cardápio publicado com fotos e promoções.',
+                                      'Gere um PDF do cardápio com fotos e promoções.',
                                   icone: Icons.picture_as_pdf_outlined,
                                   onTap: _organizacaoId == null
                                       ? null
