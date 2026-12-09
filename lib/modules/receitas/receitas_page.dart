@@ -1,9 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
+import '../../core/config/api_config.dart';
+import '../../core/services/storage_service.dart';
+import '../../core/services/http_with_timeout.dart' as http;
 import '../../core/services/api_service.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
+import 'materias_primas_page.dart';
 
 class ReceitasPage extends StatefulWidget {
   final int organizacaoId;
@@ -82,7 +89,8 @@ class _ReceitasPageState extends State<ReceitasPage> {
               .map((item) => item['receita_id'] as int)
               .toSet();
           _expandidos.retainAll(grupos);
-          if (_grupoSelecionado != null && !grupos.contains(_grupoSelecionado)) {
+          if (_grupoSelecionado != null &&
+              !grupos.contains(_grupoSelecionado)) {
             _grupoSelecionado = null;
           }
           _carregando = false;
@@ -386,12 +394,94 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   List<Map<String, dynamic>> _ingredientes = [];
   List<Map<String, dynamic>> _produtos = [];
   bool _carregando = true;
+  bool _salvandoDetalhes = false;
+  final _modo = TextEditingController();
+  List<String> _fotos = [];
+  String get _receitaBase =>
+      '/organizacoes/${widget.organizacaoId}/receitas/${widget.receita['receita_id']}';
   String get _base =>
       '/organizacoes/${widget.organizacaoId}/receitas/${widget.receita['receita_id']}/ingredientes';
   @override
   void initState() {
     super.initState();
+    _modo.text = widget.receita['modo_preparo']?.toString() ?? '';
+    _fotos = (widget.receita['fotos'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList();
     _carregar();
+  }
+
+  @override
+  void dispose() {
+    _modo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _salvarDetalhes() async {
+    if (_salvandoDetalhes) return;
+    setState(() => _salvandoDetalhes = true);
+    try {
+      final detalhes =
+          _resposta(
+                await ApiService.patch(
+                  '$_receitaBase/detalhes',
+                  body: {'modo_preparo': _modo.text, 'fotos': _fotos},
+                ),
+              )
+              as Map;
+      widget.receita['modo_preparo'] = detalhes['modo_preparo'];
+      widget.receita['fotos'] = detalhes['fotos'];
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Receita salva.')));
+    } catch (e) {
+      _erro(e);
+    } finally {
+      if (mounted) setState(() => _salvandoDetalhes = false);
+    }
+  }
+
+  Future<void> _adicionarFoto() async {
+    if (_fotos.length >= 10) {
+      _erro('É possível adicionar até 10 fotos.');
+      return;
+    }
+    try {
+      final foto = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (foto == null) return;
+      final tipo = lookupMimeType(foto.name) ?? 'image/jpeg';
+      if (!['image/jpeg', 'image/png', 'image/webp'].contains(tipo))
+        throw Exception('Escolha uma imagem JPG, PNG ou WebP.');
+      final bytes = await foto.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024)
+        throw Exception('A foto deve ter até 5 MB.');
+      final token = await StorageService.getToken();
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse(
+          '${ApiConfig.baseUrl}/organizacoes/${widget.organizacaoId}/produtos/foto',
+        ),
+      );
+      if (token != null && token.isNotEmpty)
+        req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'foto',
+          bytes,
+          filename: foto.name,
+          contentType: MediaType.parse(tipo),
+        ),
+      );
+      final response = await http.sendMultipart(req);
+      final body = await response.stream.bytesToString();
+      final data = jsonDecode(body);
+      if (response.statusCode < 200 || response.statusCode >= 300)
+        throw Exception(data['detail'] ?? 'Não foi possível enviar a foto.');
+      if (mounted) setState(() => _fotos.add(data['urlfotoproduto'] as String));
+    } catch (e) {
+      _erro(e);
+    }
   }
 
   dynamic _resposta(dynamic response) {
@@ -506,7 +596,17 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                             ),
                           )
                           .toList(),
-                      onChanged: (v) => atualizar(() => selecionado = v),
+                      onChanged: (v) => atualizar(() {
+                        selecionado = v;
+                        if (tipo == 'produto' && v != null) {
+                          final produto = _produtos
+                              .where((p) => p['produto_id'] == v)
+                              .firstOrNull;
+                          final medida = produto?['unidade_medida']?.toString();
+                          if (medida != null && medida.isNotEmpty)
+                            unidade.text = medida;
+                        }
+                      }),
                     ),
                     TextField(
                       controller: quantidade,
@@ -619,14 +719,133 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
         Expanded(
           child: _carregando
               ? const Center(child: CircularProgressIndicator())
-              : _ingredientes.isEmpty
-              ? const Center(
-                  child: Text('Esta receita ainda não possui ingredientes.'),
-                )
               : ListView.builder(
-                  itemCount: _ingredientes.length,
+                  itemCount: _ingredientes.length + 1,
                   itemBuilder: (context, i) {
-                    final item = _ingredientes[i];
+                    if (i == 0)
+                      return Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Fotos da receita',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (var n = 0; n < _fotos.length; n++)
+                                  Stack(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.network(
+                                          ApiConfig.buildUrl(_fotos[n]),
+                                          width: 100,
+                                          height: 100,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox(
+                                                width: 100,
+                                                height: 100,
+                                                child: Icon(
+                                                  Icons.broken_image_outlined,
+                                                ),
+                                              ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 0,
+                                        top: 0,
+                                        child: IconButton.filledTonal(
+                                          tooltip: 'Remover foto',
+                                          onPressed: () => setState(
+                                            () => _fotos.removeAt(n),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.close,
+                                            size: 18,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                OutlinedButton.icon(
+                                  onPressed: _salvandoDetalhes
+                                      ? null
+                                      : _adicionarFoto,
+                                  icon: const Icon(Icons.add_a_photo_outlined),
+                                  label: const Text('Adicionar foto'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            TextField(
+                              controller: _modo,
+                              minLines: 4,
+                              maxLines: 12,
+                              maxLength: 20000,
+                              decoration: const InputDecoration(
+                                labelText: 'Modo de preparo',
+                                hintText: 'Descreva como preparar a receita',
+                                border: OutlineInputBorder(),
+                                alignLabelWithHint: true,
+                              ),
+                            ),
+                            const Text(
+                              'Salve para guardar as fotos e o modo de preparo.',
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton.icon(
+                                onPressed: _salvandoDetalhes
+                                    ? null
+                                    : _salvarDetalhes,
+                                icon: const Icon(Icons.save_outlined),
+                                label: Text(
+                                  _salvandoDetalhes
+                                      ? 'Salvando...'
+                                      : 'Salvar fotos e preparo',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Ingredientes e subreceitas',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => MateriasPrimasPage(
+                                        organizacaoId: widget.organizacaoId,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted) await _carregar();
+                                },
+                                icon: const Icon(
+                                  Icons.shopping_basket_outlined,
+                                ),
+                                label: const Text('Cadastrar matéria-prima'),
+                              ),
+                            ),
+                            if (_ingredientes.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 12),
+                                child: Text('Nenhum ingrediente cadastrado.'),
+                              ),
+                          ],
+                        ),
+                      );
+                    final item = _ingredientes[i - 1];
                     return Card(
                       child: ListTile(
                         leading: Icon(
