@@ -394,6 +394,7 @@ class IngredientesReceitaPage extends StatefulWidget {
 class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   List<Map<String, dynamic>> _ingredientes = [];
   List<Map<String, dynamic>> _produtos = [];
+  List<Map<String, dynamic>> _unidades = [];
   bool _carregando = true;
   bool _salvandoDetalhes = false;
   final _modo = TextEditingController();
@@ -504,15 +505,20 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
       final dados = await Future.wait([
         ApiService.get(_base),
         ApiService.get('/organizacoes/${widget.organizacaoId}/produtos'),
+        ApiService.get('/unidades-medida'),
       ]);
       final itens = _resposta(dados[0]) as List;
       final produtos = _resposta(dados[1]) as List;
+      final unidades = _resposta(dados[2]) as List;
       if (mounted)
         setState(() {
           _ingredientes = itens
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           _produtos = produtos
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          _unidades = unidades
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           _carregando = false;
@@ -524,6 +530,32 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   }
 
   Future<void> _adicionar({Map<String, dynamic>? item}) async {
+    if (_unidades.isEmpty) {
+      _erro(
+        'Não foi possível carregar as unidades de medida. Atualize a página e tente novamente.',
+      );
+      return;
+    }
+    String normalizarUnidade(String valor) {
+      final texto = valor.trim().toLowerCase();
+      const aliases = {
+        'unidade': 'un',
+        'unidades': 'un',
+        'litro': 'l',
+        'litros': 'l',
+        'quilo': 'kg',
+        'quilos': 'kg',
+        'grama': 'g',
+        'gramas': 'g',
+        'metro': 'm',
+        'metros': 'm',
+      };
+      final codigo = aliases[texto] ?? texto;
+      return _unidades.any((u) => u['codigo'] == codigo)
+          ? codigo
+          : valor.trim();
+    }
+
     final materiasPrimas = _produtos
         .where((produto) => produto['produto_venda'] == false)
         .toList();
@@ -542,7 +574,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
       text: item == null ? '' : formatarQuantidadeReceita(item['quantidade']),
     );
     final unidade = TextEditingController(
-      text: item == null ? '' : '${item['unidade']}',
+      text: item == null ? '' : normalizarUnidade('${item['unidade'] ?? ''}'),
     );
     final dados = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -581,6 +613,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                       onChanged: (v) => atualizar(() {
                         tipo = v ?? 'produto';
                         selecionado = null;
+                        unidade.clear();
                       }),
                     ),
                     const SizedBox(height: 16),
@@ -613,8 +646,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                               .where((p) => p['produto_id'] == v)
                               .firstOrNull;
                           final medida = produto?['unidade_medida']?.toString();
-                          if (medida != null && medida.isNotEmpty)
-                            unidade.text = medida;
+                          unidade.text = normalizarUnidade(medida ?? '');
                         }
                       }),
                     ),
@@ -645,13 +677,33 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextField(
-                      controller: unidade,
-                      maxLength: 30,
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('unidade-${unidade.text}'),
+                      initialValue: unidade.text.isEmpty ? null : unidade.text,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Unidade de medida',
-                        hintText: 'Ex.: g, kg, ml, unidade',
                       ),
+                      items: [
+                        if (unidade.text.isNotEmpty &&
+                            !_unidades.any((u) => u['codigo'] == unidade.text))
+                          DropdownMenuItem(
+                            value: unidade.text,
+                            child: Text(
+                              '${unidade.text} (cadastrada anteriormente)',
+                            ),
+                          ),
+                        for (final medida in _unidades)
+                          DropdownMenuItem(
+                            value: medida['codigo'].toString(),
+                            child: Text(
+                              '${medida['nome']} (${medida['codigo']})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (valor) =>
+                          atualizar(() => unidade.text = valor ?? ''),
                     ),
                     AnimatedBuilder(
                       animation: Listenable.merge([quantidade, unidade]),
