@@ -15,11 +15,34 @@ class ReceitasPage extends StatefulWidget {
 
 class _ReceitasPageState extends State<ReceitasPage> {
   List<Map<String, dynamic>> _itens = [];
-  final List<Map<String, dynamic>> _caminho = [];
+  final Set<int> _expandidos = {};
+  int? _grupoSelecionado;
   bool _carregando = true;
   String get _base => '/organizacoes/${widget.organizacaoId}/receitas';
-  int? get _paiId =>
-      _caminho.isEmpty ? null : _caminho.last['receita_id'] as int;
+
+  List<({Map<String, dynamic> item, int nivel})> _nosVisiveis() {
+    final porPai = <int?, List<Map<String, dynamic>>>{};
+    for (final item in _itens) {
+      (porPai[item['pai_id'] as int?] ??= []).add(item);
+    }
+    final visiveis = <({Map<String, dynamic> item, int nivel})>[];
+    final pendentes = <({Map<String, dynamic> item, int nivel})>[
+      for (final item in (porPai[null] ?? []).reversed) (item: item, nivel: 0),
+    ];
+    final visitados = <int>{};
+    while (pendentes.isNotEmpty) {
+      final no = pendentes.removeLast();
+      final id = no.item['receita_id'] as int;
+      if (!visitados.add(id)) continue;
+      visiveis.add(no);
+      if (no.item['tipo'] == 'GRUPO' && _expandidos.contains(id)) {
+        for (final filho in (porPai[id] ?? []).reversed) {
+          pendentes.add((item: filho, nivel: no.nivel + 1));
+        }
+      }
+    }
+    return visiveis;
+  }
 
   @override
   void initState() {
@@ -54,6 +77,14 @@ class _ReceitasPageState extends State<ReceitasPage> {
           _itens = dados
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
+          final grupos = _itens
+              .where((item) => item['tipo'] == 'GRUPO')
+              .map((item) => item['receita_id'] as int)
+              .toSet();
+          _expandidos.retainAll(grupos);
+          if (_grupoSelecionado != null && !grupos.contains(_grupoSelecionado)) {
+            _grupoSelecionado = null;
+          }
           _carregando = false;
         });
     } catch (e) {
@@ -65,6 +96,7 @@ class _ReceitasPageState extends State<ReceitasPage> {
   Future<void> _editar({
     Map<String, dynamic>? item,
     required String tipo,
+    int? paiId,
   }) async {
     final nome = TextEditingController(text: item?['nome'] as String? ?? '');
     final texto = await showDialog<String>(
@@ -100,12 +132,15 @@ class _ReceitasPageState extends State<ReceitasPage> {
       final dados = {
         'nome': texto,
         'tipo': tipo,
-        'pai_id': item?['pai_id'] ?? _paiId,
+        'pai_id': item == null ? paiId : item['pai_id'],
       };
       final resp = item == null
           ? await ApiService.post(_base, dados)
           : await ApiService.put('$_base/${item['receita_id']}', dados);
       _resposta(resp);
+      if (mounted && item == null && paiId != null) {
+        setState(() => _expandidos.add(paiId));
+      }
       await _carregar();
     } catch (e) {
       _erro(e);
@@ -133,6 +168,12 @@ class _ReceitasPageState extends State<ReceitasPage> {
     if (confirmar != true) return;
     try {
       _resposta(await ApiService.delete('$_base/${item['receita_id']}'));
+      if (mounted) {
+        setState(() {
+          _expandidos.remove(item['receita_id']);
+          if (_grupoSelecionado == item['receita_id']) _grupoSelecionado = null;
+        });
+      }
       await _carregar();
     } catch (e) {
       _erro(e);
@@ -141,76 +182,157 @@ class _ReceitasPageState extends State<ReceitasPage> {
 
   @override
   Widget build(BuildContext context) {
-    final atuais = _itens.where((e) => e['pai_id'] == _paiId).toList();
+    final atuais = _nosVisiveis();
+    final grupo = _itens
+        .where((e) => e['receita_id'] == _grupoSelecionado)
+        .firstOrNull;
     return Scaffold(
       appBar: const ClubbarAppBar(mostrarVoltar: true),
       body: Column(
         children: [
           ClubbarPageHeader(
             titulo: 'Receitas',
-            subtitulo: _caminho.isEmpty
-                ? 'Organize suas receitas'
-                : _caminho.map((e) => e['nome']).join(' / '),
+            subtitulo: 'Toque em um grupo para abrir seus itens',
           ),
-          if (_caminho.isNotEmpty)
-            ListTile(
-              leading: const Icon(Icons.arrow_back),
-              title: const Text('Voltar um nível'),
-              onTap: () => setState(() => _caminho.removeLast()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.account_tree_outlined,
+                  size: 20,
+                  color: Color(0xFF188348),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    grupo == null
+                        ? 'Criar na raiz das receitas'
+                        : 'Criar em: ${grupo['nome']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (grupo != null)
+                  TextButton(
+                    onPressed: () => setState(() => _grupoSelecionado = null),
+                    child: const Text('Usar raiz'),
+                  ),
+              ],
             ),
+          ),
           Expanded(
             child: _carregando
                 ? const Center(child: CircularProgressIndicator())
                 : atuais.isEmpty
                 ? const Center(
-                    child: Text('Nenhum grupo ou receita neste nível.'),
+                    child: Text('Nenhum grupo ou receita cadastrado.'),
                   )
                 : ListView.builder(
                     itemCount: atuais.length,
                     itemBuilder: (context, index) {
-                      final item = atuais[index];
+                      final no = atuais[index];
+                      final item = no.item;
                       final grupo = item['tipo'] == 'GRUPO';
-                      return Card(
-                        child: ListTile(
-                          leading: Icon(
-                            grupo
-                                ? Icons.folder_outlined
-                                : Icons.restaurant_menu,
-                          ),
-                          title: Text('${item['nome']}'),
-                          subtitle: Text(grupo ? 'Grupo' : 'Receita'),
-                          onTap: () async {
-                            if (grupo) {
-                              setState(() => _caminho.add(item));
-                              return;
-                            }
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => IngredientesReceitaPage(
-                                  organizacaoId: widget.organizacaoId,
-                                  receita: item,
-                                  receitas: _itens,
+                      final id = item['receita_id'] as int;
+                      final aberto = _expandidos.contains(id);
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          left: (no.nivel * 18.0).clamp(0, 90),
+                          right: 8,
+                        ),
+                        child: Card(
+                          color: grupo && _grupoSelecionado == id
+                              ? const Color(0xFFE8F5EC)
+                              : null,
+                          child: ListTile(
+                            leading: Icon(
+                              grupo
+                                  ? (aberto
+                                        ? Icons.folder_open_rounded
+                                        : Icons.folder_rounded)
+                                  : Icons.restaurant_menu,
+                              color: grupo
+                                  ? const Color(0xFF188348)
+                                  : const Color(0xFFB57A00),
+                            ),
+                            title: Text('${item['nome']}'),
+                            subtitle: Text(
+                              grupo
+                                  ? (aberto
+                                        ? 'Grupo aberto'
+                                        : 'Toque para expandir')
+                                  : 'Toque para ver ingredientes',
+                            ),
+                            onTap: () async {
+                              if (grupo) {
+                                setState(() {
+                                  if (aberto) {
+                                    _expandidos.remove(id);
+                                    _grupoSelecionado = null;
+                                  } else {
+                                    _expandidos.add(id);
+                                    _grupoSelecionado = id;
+                                  }
+                                });
+                                return;
+                              }
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => IngredientesReceitaPage(
+                                    organizacaoId: widget.organizacaoId,
+                                    receita: item,
+                                    receitas: _itens,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (acao) {
-                              if (acao == 'editar')
-                                _editar(item: item, tipo: '${item['tipo']}');
-                              if (acao == 'excluir') _excluir(item);
+                              );
                             },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'editar',
-                                child: Text('Renomear'),
-                              ),
-                              PopupMenuItem(
-                                value: 'excluir',
-                                child: Text('Excluir'),
-                              ),
-                            ],
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (grupo)
+                                  Icon(
+                                    aberto
+                                        ? Icons.expand_less
+                                        : Icons.expand_more,
+                                  ),
+                                PopupMenuButton<String>(
+                                  onSelected: (acao) {
+                                    if (acao == 'editar')
+                                      _editar(
+                                        item: item,
+                                        tipo: '${item['tipo']}',
+                                      );
+                                    if (acao == 'excluir') _excluir(item);
+                                    if (acao == 'grupo')
+                                      _editar(tipo: 'GRUPO', paiId: id);
+                                    if (acao == 'receita')
+                                      _editar(tipo: 'RECEITA', paiId: id);
+                                  },
+                                  itemBuilder: (_) => [
+                                    if (grupo)
+                                      const PopupMenuItem(
+                                        value: 'grupo',
+                                        child: Text('Adicionar grupo aqui'),
+                                      ),
+                                    if (grupo)
+                                      const PopupMenuItem(
+                                        value: 'receita',
+                                        child: Text('Adicionar receita aqui'),
+                                      ),
+                                    const PopupMenuItem(
+                                      value: 'editar',
+                                      child: Text('Renomear'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'excluir',
+                                      child: Text('Excluir'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -224,12 +346,14 @@ class _ReceitasPageState extends State<ReceitasPage> {
                 spacing: 12,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => _editar(tipo: 'GRUPO'),
+                    onPressed: () =>
+                        _editar(tipo: 'GRUPO', paiId: _grupoSelecionado),
                     icon: const Icon(Icons.create_new_folder_outlined),
                     label: const Text('Adicionar grupo'),
                   ),
                   FilledButton.icon(
-                    onPressed: () => _editar(tipo: 'RECEITA'),
+                    onPressed: () =>
+                        _editar(tipo: 'RECEITA', paiId: _grupoSelecionado),
                     icon: const Icon(Icons.add),
                     label: const Text('Adicionar receita'),
                   ),
