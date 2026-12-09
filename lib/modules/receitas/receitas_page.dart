@@ -523,12 +523,20 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   }
 
   Future<void> _adicionar({Map<String, dynamic>? item}) async {
+    final materiasPrimas = _produtos
+        .where((produto) => produto['produto_venda'] == false)
+        .toList();
     String tipo = item != null && item['subreceita_id'] != null
         ? 'receita'
         : 'produto';
     int? selecionado = item == null
         ? null
         : (item['produto_id'] ?? item['subreceita_id']) as int;
+    final produtoAnteriorIndisponivel =
+        tipo == 'produto' &&
+        selecionado != null &&
+        !materiasPrimas.any((produto) => produto['produto_id'] == selecionado);
+    if (produtoAnteriorIndisponivel) selecionado = null;
     final quantidade = TextEditingController(
       text: item == null ? '' : '${item['quantidade']}',
     );
@@ -540,7 +548,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
       builder: (dialog) => StatefulBuilder(
         builder: (context, atualizar) {
           final opcoes = tipo == 'produto'
-              ? _produtos
+              ? materiasPrimas
               : widget.receitas
                     .where(
                       (e) =>
@@ -608,6 +616,20 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         }
                       }),
                     ),
+                    if (tipo == 'produto' && produtoAnteriorIndisponivel)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'O produto anteriormente selecionado não é matéria-prima. Selecione uma matéria-prima para salvar a alteração.',
+                        ),
+                      ),
+                    if (tipo == 'produto' && materiasPrimas.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Cadastre uma matéria-prima para usá-la na receita.',
+                        ),
+                      ),
                     TextField(
                       controller: quantidade,
                       keyboardType: const TextInputType.numberWithOptions(
