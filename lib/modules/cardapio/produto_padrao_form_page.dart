@@ -33,6 +33,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
   late final TextEditingController _descricao;
   late final TextEditingController _precoPadrao;
   String _situacao = 'ATIVO';
+  bool _produtoVenda = true;
   bool _carregando = true;
   bool _salvando = false;
 
@@ -49,6 +50,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
           : _formatarPreco(_numeroPreco(item['vrprecopadrao']) ?? 0),
     );
     _situacao = '${item['sitproduto'] ?? 'ATIVO'}';
+    _produtoVenda = item['produto_venda'] != false;
     _carregando = false;
   }
 
@@ -83,7 +85,8 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
 
   Future<List<int>?> _escolherCardapios(double novoPreco) async {
     final cardapios = await _repo.listarCardapiosDoProduto(
-      widget.organizacaoId, int.parse('${widget.item!['produto_id']}'),
+      widget.organizacaoId,
+      int.parse('${widget.item!['produto_id']}'),
     );
     if (!mounted) return null;
     if (cardapios.isEmpty) return <int>[];
@@ -100,36 +103,63 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Novo preço: R\$ ${_formatarPreco(novoPreco)}. Selecione os cardápios que também devem receber esse preço.'),
+                Text(
+                  'Novo preço: R\$ ${_formatarPreco(novoPreco)}. Selecione os cardápios que também devem receber esse preço.',
+                ),
                 const SizedBox(height: 8),
                 const Text('Você pode manter os preços das demais lojas.'),
                 const SizedBox(height: 8),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Column(children: cardapios.map((cardapio) {
-                      final id = int.parse('${cardapio['cardapioloja_id']}');
-                      final versoes = (cardapio['versoes'] as List? ?? const []);
-                      final precos = versoes.map((v) => _numeroPreco((v as Map)['preco']))
-                          .whereType<double>().map(_formatarPreco).toSet().join(', R\$ ');
-                      return CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: selecionados.contains(id),
-                        title: Text('${cardapio['nmloja']} • ${cardapio['nmcardapio']}'),
-                        subtitle: precos.isEmpty ? null : Text('Preço atual: R\$ $precos'),
-                        onChanged: (marcado) => atualizar(() {
-                          if (marcado == true) { selecionados.add(id); } else { selecionados.remove(id); }
-                        }),
-                      );
-                    }).toList()),
+                    child: Column(
+                      children: cardapios.map((cardapio) {
+                        final id = int.parse('${cardapio['cardapioloja_id']}');
+                        final versoes =
+                            (cardapio['versoes'] as List? ?? const []);
+                        final precos = versoes
+                            .map((v) => _numeroPreco((v as Map)['preco']))
+                            .whereType<double>()
+                            .map(_formatarPreco)
+                            .toSet()
+                            .join(', R\$ ');
+                        return CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: selecionados.contains(id),
+                          title: Text(
+                            '${cardapio['nmloja']} • ${cardapio['nmcardapio']}',
+                          ),
+                          subtitle: precos.isEmpty
+                              ? null
+                              : Text('Preço atual: R\$ $precos'),
+                          onChanged: (marcado) => atualizar(() {
+                            if (marcado == true) {
+                              selecionados.add(id);
+                            } else {
+                              selecionados.remove(id);
+                            }
+                          }),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
-            TextButton(onPressed: () => Navigator.pop(dialogContext, <int>[]), child: const Text('Somente preço padrão')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, selecionados.toList()), child: const Text('Salvar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, <int>[]),
+              child: const Text('Somente preço padrão'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, selecionados.toList()),
+              child: const Text('Salvar'),
+            ),
           ],
         ),
       ),
@@ -138,8 +168,8 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
 
   Future<void> _salvar() async {
     if (_salvando || !_formKey.currentState!.validate()) return;
-    final precoPadrao = _numeroPreco(_precoPadrao.text);
-    if (precoPadrao == null || precoPadrao <= 0) {
+    final precoPadrao = _numeroPreco(_precoPadrao.text) ?? 0;
+    if (precoPadrao < 0 || (_produtoVenda && precoPadrao <= 0)) {
       AppSnackBar.aviso(context, 'Informe um preço padrão maior que zero.');
       return;
     }
@@ -147,7 +177,11 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
     try {
       var cardapiosSelecionados = <int>[];
       if (widget.item != null &&
-          (_numeroPreco(widget.item!['vrprecopadrao']) ?? 0).toStringAsFixed(2) != precoPadrao.toStringAsFixed(2)) {
+          precoPadrao > 0 &&
+          (_numeroPreco(widget.item!['vrprecopadrao']) ?? 0).toStringAsFixed(
+                2,
+              ) !=
+              precoPadrao.toStringAsFixed(2)) {
         final selecionados = await _escolherCardapios(precoPadrao);
         if (selecionados == null) return;
         cardapiosSelecionados = selecionados;
@@ -159,6 +193,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
             : _descricao.text.trim(),
         'vrprecopadrao': precoPadrao,
         'sitproduto': _situacao,
+        'produto_venda': _produtoVenda,
         if (widget.item != null) 'cardapioloja_ids': cardapiosSelecionados,
       };
       if (widget.item == null) {
@@ -232,19 +267,33 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Preço padrão',
                           prefixText: 'R\$ ',
-                          helperText:
-                              'Obrigatório e maior que zero. Sugestão inicial ao incluir no cardápio.',
-                          border: OutlineInputBorder(),
+                          helperText: _produtoVenda
+                              ? 'Obrigatório e maior que zero.'
+                              : 'Opcional para ingredientes que não são vendidos.',
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (valor) {
                           final preco = _numeroPreco(valor);
-                          return preco == null || preco <= 0
+                          return (preco != null && preco < 0) ||
+                                  (_produtoVenda &&
+                                      (preco == null || preco <= 0))
                               ? 'Informe um preço maior que zero.'
                               : null;
                         },
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Produto de venda'),
+                        subtitle: const Text(
+                          'Indique se este produto é vendido ao cliente.',
+                        ),
+                        value: _produtoVenda,
+                        onChanged: (valor) =>
+                            setState(() => _produtoVenda = valor),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
