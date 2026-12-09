@@ -126,11 +126,11 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
     }
   }
 
-  List<AgendaEvento> _doDia(DateTime d) => _eventos.where((e) {
+  List<AgendaEvento> _doDia(DateTime d) => (_eventos.where((e) {
     bool mesmoDia(DateTime valor) =>
         valor.year == d.year && valor.month == d.month && valor.day == d.day;
     return mesmoDia(e.inicio);
-  }).toList();
+  }).toList()..sort((a, b) => a.inicio.compareTo(b.inicio)));
 
   bool _diaPassado(DateTime dia) {
     final hoje = HorarioBrasil.agora();
@@ -525,6 +525,30 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
   Future<void> _abrirOuCriarEventoNoDia(DateTime dia) async {
     final eventosDoDia = _doDia(dia);
     if (eventosDoDia.isNotEmpty) {
+      if (eventosDoDia.length > 1) {
+        final selecionado = await showDialog<AgendaEvento>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text('Eventos de ${DateFormat('dd/MM/yyyy').format(dia)}'),
+            children: [
+              for (final evento in eventosDoDia)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, evento),
+                  child: Text(
+                    '${DateFormat('HH:mm').format(evento.inicio)} • ${evento.titulo}',
+                  ),
+                ),
+            ],
+          ),
+        );
+        if (selecionado != null && mounted) {
+          await _abrirEvento(
+            selecionado,
+            somenteConsulta: _eventoEncerrado(selecionado),
+          );
+        }
+        return;
+      }
       await _abrirEvento(
         eventosDoDia.first,
         somenteConsulta: _eventoEncerrado(eventosDoDia.first),
@@ -756,9 +780,26 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '$n',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '$n',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                          if (!passado)
+                            InkWell(
+                              onTap: () => _criarEventoNoDia(data),
+                              child: const Tooltip(
+                                message: 'Adicionar evento',
+                                child: Icon(
+                                  Icons.add_circle_outline,
+                                  size: 18,
+                                  color: ClubbarColors.ambarEscuro,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 3),
                       if (eventos.isNotEmpty)
@@ -777,7 +818,10 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                                 _ => 'Status indisponível',
                               };
                               return InkWell(
-                                onTap: () => _abrirOuCriarEventoNoDia(data),
+                                onTap: () => _abrirEvento(
+                                  evento,
+                                  somenteConsulta: _eventoEncerrado(evento),
+                                ),
                                 child: Container(
                                   width: double.infinity,
                                   margin: const EdgeInsets.only(bottom: 3),
@@ -821,15 +865,6 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                           ),
                         ),
                       if (eventos.isEmpty) const Spacer(),
-                      if (eventos.isEmpty && !passado)
-                        const Align(
-                          alignment: Alignment.bottomRight,
-                          child: Icon(
-                            Icons.add_circle_outline,
-                            size: 16,
-                            color: ClubbarColors.ambarEscuro,
-                          ),
-                        ),
                       if (eventos.isEmpty && passado)
                         const Align(
                           alignment: Alignment.bottomRight,
