@@ -582,6 +582,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         selecionado = null;
                       }),
                     ),
+                    const SizedBox(height: 16),
                     DropdownButtonFormField<int>(
                       key: ValueKey(tipo),
                       initialValue: selecionado,
@@ -630,6 +631,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                           'Cadastre uma matéria-prima para usá-la na receita.',
                         ),
                       ),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: quantidade,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -639,6 +641,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         labelText: 'Quantidade',
                       ),
                     ),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: unidade,
                       maxLength: 30,
