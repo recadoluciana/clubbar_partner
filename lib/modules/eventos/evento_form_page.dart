@@ -1,6 +1,3 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,6 +14,7 @@ import '../../core/widgets/clubbar_card.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/atracao.dart';
 import '../../models/evento.dart';
+import 'ajuste_banner_evento.dart';
 
 class EventoFormPage extends StatefulWidget {
   final int organizacaoId;
@@ -253,10 +251,13 @@ class _EventoFormPageState extends State<EventoFormPage> {
         imageQuality: 88,
       );
       if (arquivo == null) return;
-      final bytes = kIsWeb ? await arquivo.readAsBytes() : null;
+      if (!mounted) return;
+      final ajustada = await ajustarBannerEvento(context, arquivo);
+      if (ajustada == null) return;
+      final bytes = await ajustada.readAsBytes();
       if (!mounted) return;
       setState(() {
-        _imagemSelecionada = arquivo;
+        _imagemSelecionada = ajustada;
         _imagemBytes = bytes;
       });
     } catch (_) {
@@ -399,13 +400,16 @@ class _EventoFormPageState extends State<EventoFormPage> {
           controller: _classificacaoEtariaController,
           maxLength: 80,
           textCapitalization: TextCapitalization.words,
-          decoration: _decoracaoCampo(
-            label: 'Classificação etária',
-            icone: Icons.family_restroom_outlined,
-            hint: 'Ex.: livre, 10 anos, 12 anos, 14 anos, 16 anos ou 18 anos',
-          ).copyWith(
-            helperText: 'Informe a classificação que será exibida aos clientes.',
-          ),
+          decoration:
+              _decoracaoCampo(
+                label: 'Classificação etária',
+                icone: Icons.family_restroom_outlined,
+                hint:
+                    'Ex.: livre, 10 anos, 12 anos, 14 anos, 16 anos ou 18 anos',
+              ).copyWith(
+                helperText:
+                    'Informe a classificação que será exibida aos clientes.',
+              ),
         ),
       ],
     ),
@@ -422,21 +426,14 @@ class _EventoFormPageState extends State<EventoFormPage> {
       ),
     );
     if (_imagemSelecionada != null) {
-      if (kIsWeb && _imagemBytes != null) {
+      if (_imagemBytes != null) {
         return Image.memory(
           _imagemBytes!,
           fit: BoxFit.contain,
           width: double.infinity,
         );
       }
-      return Image.file(
-        _imagemSelecionada!.path.isEmpty
-            ? File('')
-            : File(_imagemSelecionada!.path),
-        fit: BoxFit.contain,
-        width: double.infinity,
-        errorBuilder: (_, _, _) => placeholder(),
-      );
+      return placeholder();
     }
     final bannerAtual = _montarUrlBannerAtual();
     if (bannerAtual.isNotEmpty) {
@@ -452,16 +449,16 @@ class _EventoFormPageState extends State<EventoFormPage> {
 
   Widget _passoBanner() => _cardEtapa(
     titulo: 'Banner do evento',
-    descricao: 'Opcional. Você pode adicionar ou trocar a imagem depois.',
+    descricao:
+        'Opcional. Recomendamos imagem horizontal 16:9 (1600 × 900 pixels).',
     child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: _salvando ? null : _selecionarImagem,
-          child: SizedBox(
-            height: 220,
-            width: double.infinity,
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
             child: Stack(
               fit: StackFit.expand,
               children: [
