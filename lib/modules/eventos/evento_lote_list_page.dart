@@ -20,6 +20,7 @@ import '../../models/evento.dart';
 import '../../models/evento_lote.dart';
 import '../../models/atracao.dart';
 import 'evento_lote_form_page.dart';
+import 'ajuste_banner_evento.dart';
 
 class EventoLoteListPage extends StatefulWidget {
   final int eventoId;
@@ -732,13 +733,15 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
       source: ImageSource.gallery,
       imageQuality: 85,
     );
-    if (foto == null) return;
+    if (foto == null || !mounted) return;
     try {
-      final bytes = await foto.readAsBytes();
+      final ajustada = await ajustarBannerEvento(context, foto);
+      if (ajustada == null) return;
+      final bytes = await ajustada.readAsBytes();
       await _eventoRepo.atualizarEventoAgendado(
         eventoId: widget.eventoId,
         titulo: _eventoTitulo,
-        imagem: foto,
+        imagem: ajustada,
       );
       if (mounted) {
         setState(() => _bannerPreview = bytes);
@@ -1445,7 +1448,9 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
     final nome = TextEditingController(text: atual.nome);
     final ehCortesia = atual.tipo.trim().toUpperCase() == 'CORTESIA';
     final valor = TextEditingController(
-      text: ehCortesia ? '0,00' : atual.valor.toStringAsFixed(2).replaceAll('.', ','),
+      text: ehCortesia
+          ? '0,00'
+          : atual.valor.toStringAsFixed(2).replaceAll('.', ','),
     );
     final limite = TextEditingController(
       text: atual.limiteModalidade?.toString() ?? '',
@@ -1808,8 +1813,10 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: valor,
-                  readOnly: modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA',
-                  onTap: modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA'
+                  readOnly:
+                      modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA',
+                  onTap:
+                      modalidadeSelecionada.codigo.toUpperCase() == 'CORTESIA'
                       ? null
                       : () => _selecionarPrecoZero(valor),
                   keyboardType: const TextInputType.numberWithOptions(

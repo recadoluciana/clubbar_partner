@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import '../services/http_with_timeout.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
@@ -363,22 +362,13 @@ class EventoRepository {
 
     final parts = mimeType.split('/');
 
-    if (kIsWeb) {
-      final bytes = await imagem.readAsBytes();
-
-      return http.MultipartFile.fromBytes(
-        fieldName,
-        bytes,
-        filename: imagem.name,
-        contentType: MediaType(parts[0], parts[1]),
-      );
-    } else {
-      return await http.MultipartFile.fromPath(
-        fieldName,
-        imagem.path,
-        contentType: MediaType(parts[0], parts[1]),
-      );
-    }
+    final bytes = await imagem.readAsBytes();
+    return http.MultipartFile.fromBytes(
+      fieldName,
+      bytes,
+      filename: imagem.name,
+      contentType: MediaType(parts[0], parts[1]),
+    );
   }
 
   Future<int> criar({
