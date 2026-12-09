@@ -17,6 +17,7 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
   List<Map<String, dynamic>> _itens = [];
   List<Map<String, dynamic>> _unidades = [];
   bool _carregando = true;
+  bool _excluindo = false;
   String? _erroCarregamento;
   String get _base => '/organizacoes/${widget.organizacaoId}/produtos';
 
@@ -226,6 +227,72 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
     }
   }
 
+  Future<void> _excluir(Map<String, dynamic> item) async {
+    if (_excluindo) return;
+    setState(() => _excluindo = true);
+    try {
+      final receitas =
+          _dados(
+                await ApiService.get(
+                  '/organizacoes/${widget.organizacaoId}/materias-primas/${item['produto_id']}/receitas',
+                ),
+              )
+              as List;
+      if (!mounted) return;
+      if (receitas.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Matéria-prima em uso'),
+            content: SingleChildScrollView(
+              child: Text(
+                '“${item['nmproduto']}” está nas seguintes receitas:\n\n'
+                '${receitas.map((r) => '• ${r['nome']}').join('\n')}\n\n'
+                'Remova a matéria-prima dessas receitas antes de excluí-la.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Entendi'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Excluir matéria-prima?'),
+          content: Text('Deseja excluir “${item['nmproduto']}”?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Excluir'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true || !mounted) return;
+      _dados(await ApiService.delete('/produtos/${item['produto_id']}'));
+      await _carregar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Matéria-prima excluída.')),
+        );
+      }
+    } catch (e) {
+      _erro(e);
+    } finally {
+      if (mounted) setState(() => _excluindo = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: ClubbarAppBar(
@@ -262,7 +329,25 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
                         subtitle: Text(
                           'R\$ ${double.tryParse('${item['vrprecopadrao']}')?.toStringAsFixed(2).replaceAll('.', ',') ?? '0,00'} / ${item['unidade_medida'] ?? 'unidade não informada'}',
                         ),
-                        trailing: const Icon(Icons.edit_outlined),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Editar matéria-prima',
+                              onPressed: _excluindo
+                                  ? null
+                                  : () => _editar(item),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                            IconButton(
+                              tooltip: 'Excluir matéria-prima',
+                              onPressed: _excluindo
+                                  ? null
+                                  : () => _excluir(item),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
+                        ),
                         onTap: () => _editar(item),
                       ),
                     );
