@@ -761,11 +761,22 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 3),
-                      ...eventos
-                          .take(1)
-                          .map(
-                            (e) => Expanded(
-                              child: InkWell(
+                      if (eventos.isNotEmpty)
+                        Expanded(
+                          child: ListView.builder(
+                            padding: EdgeInsets.zero,
+                            itemCount: eventos.length,
+                            itemBuilder: (context, index) {
+                              final evento = eventos[index];
+                              final status = evento.status.trim().toUpperCase();
+                              final rotulo = switch (status) {
+                                'ATIVO' => 'Publicado',
+                                'RASCUNHO' || 'INATIVO' => 'Não publicado',
+                                'CANCELADO' => 'Cancelado',
+                                'ENCERRADO' => 'Encerrado',
+                                _ => 'Status indisponível',
+                              };
+                              return InkWell(
                                 onTap: () => _abrirOuCriarEventoNoDia(data),
                                 child: Container(
                                   width: double.infinity,
@@ -775,19 +786,40 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                                     color: ClubbarColors.ambarClaro,
                                     borderRadius: BorderRadius.circular(5),
                                   ),
-                                  child: Text(
-                                    '${DateFormat('HH:mm').format(_horarioNoDia(e))} ${e.titulo}\n${e.atracoes.length} atração(ões)',
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${DateFormat('HH:mm').format(_horarioNoDia(evento))} ${evento.titulo}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${evento.atracoes.length} atração(ões)',
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                      Text(
+                                        rotulo,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: status == 'ATIVO'
+                                              ? const Color(0xFF176D35)
+                                              : const Color(0xFF775300),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
+                        ),
                       if (eventos.isEmpty) const Spacer(),
                       if (eventos.isEmpty && !passado)
                         const Align(
