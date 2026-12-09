@@ -25,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _carregando = false;
   bool _mostrarSenha = false;
   bool _recuperando = false;
-  bool _corujaOlhoFechado = false;
+  final _corujaOlhoFechado = ValueNotifier<bool>(false);
   Timer? _timerCoruja;
 
   void _liberarFocoSenha() {
@@ -52,9 +52,9 @@ class _LoginPageState extends State<LoginPage> {
         timer.cancel();
         return;
       }
-      setState(() => _corujaOlhoFechado = true);
+      _corujaOlhoFechado.value = true;
       Future<void>.delayed(const Duration(milliseconds: 180), () {
-        if (mounted) setState(() => _corujaOlhoFechado = false);
+        if (mounted) _corujaOlhoFechado.value = false;
       });
     });
   }
@@ -62,6 +62,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() {
     _timerCoruja?.cancel();
+    _corujaOlhoFechado.dispose();
     _emailController.dispose();
     _senhaController.dispose();
     _senhaFocusNode.dispose();
@@ -107,6 +108,7 @@ class _LoginPageState extends State<LoginPage> {
         context,
       ).pushReplacement(MaterialPageRoute(builder: (_) => destino!));
     } catch (e) {
+      if (!mounted) return;
       _preservarCredenciais(email, senha);
       _mensagem(e.toString(), erro: true);
       _senhaFocusNode.requestFocus();
@@ -378,14 +380,17 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 100),
-                child: Image.asset(
-                  _corujaOlhoFechado
-                      ? 'assets/images/corujao_piscando.png'
-                      : 'assets/images/corujao.png',
-                  key: ValueKey(_corujaOlhoFechado),
-                  height: 76,
+              ValueListenableBuilder<bool>(
+                valueListenable: _corujaOlhoFechado,
+                builder: (context, olhoFechado, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 100),
+                  child: Image.asset(
+                    olhoFechado
+                        ? 'assets/images/corujao_piscando.png'
+                        : 'assets/images/corujao.png',
+                    key: ValueKey(olhoFechado),
+                    height: 76,
+                  ),
                 ),
               ),
             ],
