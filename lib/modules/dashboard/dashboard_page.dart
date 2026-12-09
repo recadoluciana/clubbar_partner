@@ -38,6 +38,7 @@ import '../reconciliacao_cancelamentos/reconciliacao_cancelamentos_page.dart';
 import '../beneficios_produtos/beneficios_produtos_page.dart';
 import '../beneficios_produtos/acompanhamento_campanhas_page.dart';
 import '../promocoes/campanhas_promocionais_page.dart';
+import '../receitas/receitas_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -603,6 +604,29 @@ class _DashboardPageState extends State<DashboardPage> {
                                       : 'Cadastre e administre os estabelecimentos da empresa.',
                                   icone: Icons.storefront_rounded,
                                   onTap: _abrirLojas,
+                                ),
+                              ],
+                            ),
+                            _grupoArvore(
+                              titulo: 'Receitas',
+                              icone: Icons.restaurant_menu,
+                              filhos: [
+                                _opcao(
+                                  titulo: 'Receitas',
+                                  subtitulo:
+                                      'Organize receitas, ingredientes e subreceitas.',
+                                  icone: Icons.restaurant_menu,
+                                  onTap:
+                                      _organizacaoId == null ||
+                                          !_podeVerGerencial
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => ReceitasPage(
+                                              organizacaoId: _organizacaoId!,
+                                            ),
+                                          ),
+                                        ),
                                 ),
                               ],
                             ),
