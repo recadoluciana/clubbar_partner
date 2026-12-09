@@ -15,7 +15,9 @@ class MateriasPrimasPage extends StatefulWidget {
 
 class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
   List<Map<String, dynamic>> _itens = [];
+  List<Map<String, dynamic>> _unidades = [];
   bool _carregando = true;
+  String? _erroCarregamento;
   String get _base => '/organizacoes/${widget.organizacaoId}/produtos';
 
   @override
@@ -42,18 +44,39 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
   }
 
   Future<void> _carregar() async {
+    if (mounted)
+      setState(() {
+        _carregando = true;
+        _erroCarregamento = null;
+      });
     try {
-      final itens = _dados(await ApiService.get(_base)) as List;
+      final respostas = await Future.wait([
+        ApiService.get(_base),
+        ApiService.get('/unidades-medida'),
+      ]);
+      final itens = _dados(respostas[0]) as List;
+      final unidades = _dados(respostas[1]) as List;
       if (mounted)
         setState(() {
           _itens = itens
               .map((e) => Map<String, dynamic>.from(e as Map))
               .where((e) => e['produto_venda'] == false)
               .toList();
+          _unidades = unidades
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          if (_unidades.isEmpty)
+            _erroCarregamento =
+                'Nenhuma unidade de medida disponível. Tente novamente mais tarde.';
           _carregando = false;
         });
     } catch (e) {
-      if (mounted) setState(() => _carregando = false);
+      if (mounted)
+        setState(() {
+          _carregando = false;
+          _erroCarregamento =
+              'Não foi possível carregar as matérias-primas e unidades.';
+        });
       _erro(e);
     }
   }
@@ -62,9 +85,27 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
     final nome = TextEditingController(
       text: item?['nmproduto']?.toString() ?? '',
     );
-    final unidade = TextEditingController(
-      text: item?['unidade_medida']?.toString() ?? '',
-    );
+    final unidadeAnterior = item?['unidade_medida']?.toString().trim() ?? '';
+    final aliases = {
+      'unidade': 'un',
+      'unidades': 'un',
+      'litro': 'l',
+      'litros': 'l',
+      'quilo': 'kg',
+      'quilos': 'kg',
+      'grama': 'g',
+      'gramas': 'g',
+      'metro': 'm',
+      'metros': 'm',
+    };
+    final normalizada =
+        aliases[unidadeAnterior.toLowerCase()] ?? unidadeAnterior.toLowerCase();
+    final encontrada = _unidades
+        .where((u) => u['codigo'] == normalizada)
+        .firstOrNull;
+    String? unidadeSelecionada = encontrada != null
+        ? normalizada
+        : (unidadeAnterior.isEmpty ? null : unidadeAnterior);
     final preco = TextEditingController(
       text: item == null ? '' : '${item['vrprecopadrao']}'.replaceAll('.', ','),
     );
@@ -94,17 +135,35 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
                     validator: (v) =>
                         (v?.trim().length ?? 0) < 2 ? 'Informe o nome.' : null,
                   ),
-                  TextFormField(
-                    controller: unidade,
-                    maxLength: 30,
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: unidadeSelecionada,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Unidade de medida',
-                      hintText: 'Ex.: kg, g, litro ou unidade',
                     ),
-                    validator: (v) => (v?.trim().isEmpty ?? true)
-                        ? 'Informe a unidade.'
-                        : null,
+                    items: [
+                      if (encontrada == null && unidadeAnterior.isNotEmpty)
+                        DropdownMenuItem(
+                          value: unidadeAnterior,
+                          child: Text(
+                            '$unidadeAnterior (cadastrada anteriormente)',
+                          ),
+                        ),
+                      for (final unidade in _unidades)
+                        DropdownMenuItem(
+                          value: unidade['codigo'].toString(),
+                          child: Text(
+                            '${unidade['nome']} (${unidade['codigo']})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => unidadeSelecionada = v,
+                    validator: (v) =>
+                        v == null || v.isEmpty ? 'Selecione a unidade.' : null,
                   ),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: preco,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -138,7 +197,7 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
               if (!form.currentState!.validate()) return;
               Navigator.pop(dialog, {
                 'nmproduto': nome.text.trim(),
-                'unidade_medida': unidade.text.trim(),
+                'unidade_medida': unidadeSelecionada,
                 'vrprecopadrao': preco.text.trim().replaceAll(',', '.'),
                 'produto_venda': false,
                 'sitproduto': item?['sitproduto'] ?? 'ATIVO',
@@ -153,7 +212,6 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
       ),
     );
     nome.dispose();
-    unidade.dispose();
     preco.dispose();
     if (dados == null) return;
     try {
@@ -170,7 +228,16 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const ClubbarAppBar(mostrarVoltar: true),
+    appBar: ClubbarAppBar(
+      mostrarVoltar: true,
+      actions: [
+        IconButton(
+          tooltip: 'Atualizar',
+          onPressed: _carregar,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
     body: Column(
       children: [
         ClubbarPageHeader(
@@ -180,6 +247,8 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
         Expanded(
           child: _carregando
               ? const Center(child: CircularProgressIndicator())
+              : _erroCarregamento != null
+              ? Center(child: Text(_erroCarregamento!))
               : _itens.isEmpty
               ? const Center(child: Text('Nenhuma matéria-prima cadastrada.'))
               : ListView.builder(
@@ -204,7 +273,9 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: FilledButton.icon(
-              onPressed: _editar,
+              onPressed: _carregando || _erroCarregamento != null
+                  ? null
+                  : _editar,
               icon: const Icon(Icons.add),
               label: const Text('Adicionar matéria-prima'),
             ),

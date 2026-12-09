@@ -11,6 +11,7 @@ import '../../core/services/api_service.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import 'materias_primas_page.dart';
+import 'quantidade_receita.dart';
 
 class ReceitasPage extends StatefulWidget {
   final int organizacaoId;
@@ -538,7 +539,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
         !materiasPrimas.any((produto) => produto['produto_id'] == selecionado);
     if (produtoAnteriorIndisponivel) selecionado = null;
     final quantidade = TextEditingController(
-      text: item == null ? '' : '${item['quantidade']}',
+      text: item == null ? '' : formatarQuantidadeReceita(item['quantidade']),
     );
     final unidade = TextEditingController(
       text: item == null ? '' : '${item['unidade']}',
@@ -634,11 +635,13 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: quantidade,
+                      inputFormatters: [QuantidadeReceitaFormatter()],
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
                         labelText: 'Quantidade',
+                        helperText: 'Até 3 casas decimais',
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -649,6 +652,24 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         labelText: 'Unidade de medida',
                         hintText: 'Ex.: g, kg, ml, unidade',
                       ),
+                    ),
+                    AnimatedBuilder(
+                      animation: Listenable.merge([quantidade, unidade]),
+                      builder: (context, _) {
+                        final valor = formatarQuantidadeComUnidade(
+                          quantidade.text,
+                          unidade.text,
+                        );
+                        if (valor ==
+                                '${formatarQuantidadeReceita(quantidade.text)} ${unidade.text}' ||
+                            unidade.text.trim().toLowerCase() != 'kg') {
+                          return const SizedBox.shrink();
+                        }
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Equivale a $valor'),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -666,12 +687,12 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                   );
                   if (selecionado == null ||
                       q == null ||
-                      q <= 0 ||
+                      !quantidadeReceitaValida(quantidade.text) ||
                       unidade.text.trim().isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Selecione o item e informe quantidade e unidade.',
+                          'Selecione o item e informe quantidade positiva com até 3 casas decimais e unidade.',
                         ),
                       ),
                     );
@@ -680,7 +701,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                   Navigator.pop(dialog, {
                     tipo == 'produto' ? 'produto_id' : 'subreceita_id':
                         selecionado,
-                    'quantidade': quantidade.text.trim().replaceAll(',', '.'),
+                    'quantidade': normalizarQuantidadeReceita(quantidade.text),
                     'unidade': unidade.text.trim(),
                   });
                 },
@@ -880,7 +901,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         ),
                         title: Text('${item['nome']}'),
                         subtitle: Text(
-                          '${item['quantidade']} ${item['unidade']} • ${item['produto_id'] == null ? 'Subreceita' : 'Produto'}',
+                          '${formatarQuantidadeComUnidade(item['quantidade'], '${item['unidade']}')} • ${item['produto_id'] == null ? 'Subreceita' : 'Produto'}',
                         ),
                         onTap: item['subreceita_id'] == null
                             ? null
