@@ -39,6 +39,7 @@ import '../beneficios_produtos/beneficios_produtos_page.dart';
 import '../beneficios_produtos/acompanhamento_campanhas_page.dart';
 import '../promocoes/campanhas_promocionais_page.dart';
 import '../receitas/receitas_page.dart';
+import '../receitas/materias_primas_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -623,6 +624,23 @@ class _DashboardPageState extends State<DashboardPage> {
                                       : () => Navigator.of(context).push(
                                           MaterialPageRoute(
                                             builder: (_) => ReceitasPage(
+                                              organizacaoId: _organizacaoId!,
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                                _opcao(
+                                  titulo: 'Matérias-primas',
+                                  subtitulo:
+                                      'Cadastre ingredientes, unidades e preços.',
+                                  icone: Icons.shopping_basket_outlined,
+                                  onTap:
+                                      _organizacaoId == null ||
+                                          !_podeVerGerencial
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => MateriasPrimasPage(
                                               organizacaoId: _organizacaoId!,
                                             ),
                                           ),
