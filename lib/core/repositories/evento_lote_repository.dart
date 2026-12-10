@@ -496,6 +496,7 @@ class EventoLoteRepository {
       'qtcapacidade': capacidade,
       'nrordem': setor.ordem,
       'sitsetor': setor.situacao,
+      'aumentar_capacidade_evento': capacidade > setor.capacidade,
     });
     if (response.statusCode != 200) {
       throw _erro(response, 'Não foi possível atualizar o setor.');

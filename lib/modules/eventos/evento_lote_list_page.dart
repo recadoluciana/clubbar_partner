@@ -952,8 +952,12 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
             TextField(
               controller: capacidade,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Capacidade máxima de pessoas',
+                helperText: existente == null
+                    ? null
+                    : 'Ao aumentar o setor, a capacidade total do evento também pode aumentar. As reservas internas serão mantidas.',
+                helperMaxLines: 3,
               ),
             ),
           ],
