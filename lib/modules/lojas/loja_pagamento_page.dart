@@ -198,7 +198,7 @@ class _LojaPagamentoPageState extends State<LojaPagamentoPage> {
                               subtitle: Text(
                                 mpPronto
                                     ? 'Conta conectada: ${_mercadoPago?['nome'] ?? ''}'
-                                    : 'Conta ainda não conectada',
+                                    : 'Conexão pendente. Conecte a conta para receber vendas.',
                               ),
                             ),
                           ],
