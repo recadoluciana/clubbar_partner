@@ -170,17 +170,20 @@ class _TitularEstabelecimentosSecaoState
         },
       );
       if (response.statusCode != 200) {
-        if (response.statusCode == 409 && mounted) {
+        if (response.statusCode == 409 && mounted &&
+            _detalhe(response.body).contains('pagamentos pendentes')) {
           await _mostrarPendentes(resultado.lojaId);
           return;
         }
         throw Exception(_detalhe(response.body));
       }
       if (!mounted) return;
-      AppSnackBar.sucesso(
-        context,
-        'Recebimentos do estabelecimento atualizados.',
-      );
+      final dados = Map<String, dynamic>.from(jsonDecode(response.body));
+      AppSnackBar.sucesso(context, dados['conectada'] == true
+          ? 'Recebimentos do estabelecimento atualizados.'
+          : 'Estabelecimento associado. Conexão Mercado Pago pendente.');
+      await _carregar();
+      if (!mounted) return;
       widget.onAlterado();
     } catch (error) {
       if (mounted) {
@@ -504,6 +507,16 @@ class _TitularEstabelecimentosSecaoState
                                   ),
                                 ],
                               ),
+                              if (_configuracoes[loja.lojaId]?['provedor_pagamento'] == 'MERCADO_PAGO' &&
+                                  _configuracoes[loja.lojaId]?['conectada'] != true)
+                                const Text(
+                                  'Conexão pendente. Conecte a conta para receber vendas.',
+                                  style: TextStyle(
+                                    color: Color(0xFF9B5700),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
