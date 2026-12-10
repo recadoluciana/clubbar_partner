@@ -38,6 +38,8 @@ class _AjusteBannerState extends State<_AjusteBanner> {
   double _posicaoX = 0;
   double _posicaoY = 0;
   bool _gerando = false;
+  bool get _usarFundoSombreado =>
+      _imagemInteira && widget.imagem.height > widget.imagem.width;
 
   Future<void> _confirmar() async {
     setState(() => _gerando = true);
@@ -61,6 +63,19 @@ class _AjusteBannerState extends State<_AjusteBanner> {
         Offset.zero & destino,
         Paint()..color = const Color(0xFF181818),
       );
+      if (_usarFundoSombreado) {
+        final fundo = applyBoxFit(BoxFit.cover, tamanho, destino);
+        canvas.drawImageRect(
+          widget.imagem,
+          Alignment.center.inscribe(fundo.source, Offset.zero & tamanho),
+          Offset.zero & destino,
+          Paint()..filterQuality = FilterQuality.high,
+        );
+        canvas.drawRect(
+          Offset.zero & destino,
+          Paint()..color = Colors.black.withValues(alpha: 0.75),
+        );
+      }
       canvas.drawImageRect(
         widget.imagem,
         origem,
@@ -112,10 +127,19 @@ class _AjusteBannerState extends State<_AjusteBanner> {
               child: ClipRect(
                 child: ColoredBox(
                   color: const Color(0xFF181818),
-                  child: Image.memory(
-                    widget.bytes,
-                    fit: _imagemInteira ? BoxFit.contain : BoxFit.cover,
-                    alignment: Alignment(_posicaoX, _posicaoY),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_usarFundoSombreado) ...[
+                        Image.memory(widget.bytes, fit: BoxFit.cover),
+                        ColoredBox(color: Colors.black.withValues(alpha: 0.75)),
+                      ],
+                      Image.memory(
+                        widget.bytes,
+                        fit: _imagemInteira ? BoxFit.contain : BoxFit.cover,
+                        alignment: Alignment(_posicaoX, _posicaoY),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -126,7 +150,7 @@ class _AjusteBannerState extends State<_AjusteBanner> {
               title: const Text('Mostrar imagem inteira'),
               subtitle: Text(
                 _imagemInteira
-                    ? 'Preserva toda a arte, com espaço nas laterais se necessário.'
+                    ? 'Preserva toda a arte; imagens verticais têm fundo sombreado.'
                     : 'Preenche o quadro; partes da imagem podem ser cortadas.',
               ),
               value: _imagemInteira,
