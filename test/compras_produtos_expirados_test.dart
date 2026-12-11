@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clubbar_partner/modules/acompanhamento_vendas/compras_produtos_page.dart';
+import 'package:clubbar_partner/core/theme/clubbar_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, null));
     final itens = [
       {'itvenda_id': 1, 'venda_id': 1, 'nmloja': 'Copo a Copo', 'nmproduto': 'Água', 'nmcliente': 'Ana', 'quantidade': 2, 'preco_unitario': 5, 'valor_total': 10, 'dtcompra': '2026-12-01T12:00:00-03:00', 'retirado': false, 'expirado': true, 'data_validade': '2026-12-06'},
-      {'itvenda_id': 2, 'venda_id': 2, 'nmloja': 'Copo a Copo', 'nmproduto': 'Cerveja', 'nmcliente': 'Bia', 'quantidade': 1, 'preco_unitario': 8, 'valor_total': 8, 'dtcompra': '2026-12-01T12:00:00-03:00', 'retirado': false, 'expirado': false},
+      {'itvenda_id': 2, 'venda_id': 2, 'nmloja': 'Copo a Copo', 'nmproduto': 'Cerveja', 'nmcliente': 'Bia', 'quantidade': 1, 'preco_unitario': 8, 'valor_total': 8, 'dtcompra': '2026-12-01T12:00:00-03:00', 'retirado': false, 'expirado': false, 'data_validade': '2026-12-20'},
       {'itvenda_id': 3, 'venda_id': 3, 'nmloja': 'Copo a Copo', 'nmproduto': 'Suco', 'nmcliente': 'Caio', 'quantidade': 1, 'preco_unitario': 0, 'valor_total': 0, 'dtcompra': '2026-12-01T12:00:00-03:00', 'retirado': true, 'expirado': false, 'cortesia': true},
     ];
     final cliente = MockClient((request) async {
@@ -49,12 +50,21 @@ void main() {
       }
       expect(find.textContaining('Valor unitário: R\$'), findsWidgets);
       expect(find.text('Expirado'), findsOneWidget);
+      final lista = find.descendant(of: find.byType(RefreshIndicator), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('Expira em 20/12/2026'), 200, scrollable: lista);
+      await tester.pumpAndSettle();
+      final validadeAtiva = tester.widget<Text>(find.text('Expira em 20/12/2026'));
+      expect(validadeAtiva.style?.color, ClubbarColors.erro);
+      expect(validadeAtiva.style?.fontSize, 13);
       expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.text('Unidades expiradas'), -200, scrollable: lista);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Unidades expiradas'));
       await tester.pumpAndSettle();
       expect(find.text('Água'), findsOneWidget);
       expect(find.text('Cerveja'), findsNothing);
-      expect(find.text('Válido até 06/12/2026'), findsOneWidget);
+      final validadeExpirada = tester.widget<Text>(find.text('Expirou em 06/12/2026'));
+      expect(validadeExpirada.style?.color, ClubbarColors.erro);
       expect(tester.takeException(), isNull);
     }, () => cliente);
   });

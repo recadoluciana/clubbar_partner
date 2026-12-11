@@ -162,7 +162,7 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
         Icons.calendar_month_outlined,
         color: ClubbarColors.primaria,
       ),
-      title: const Text('Período da consulta', style: TextStyle(fontSize: 12)),
+      title: const Text('Período da consulta', style: TextStyle(fontSize: 13)),
       subtitle: Text(
         '${DateFormat('dd/MM/yyyy').format(_inicio)} a ${DateFormat('dd/MM/yyyy').format(_fim)}',
       ),
@@ -200,12 +200,14 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
       children: [
         Icon(icone, size: 14, color: cor),
         const SizedBox(width: 4),
-        Text(
-          texto,
-          style: TextStyle(
-            color: cor,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
+        Flexible(
+          child: Text(
+            texto,
+            style: TextStyle(
+              color: cor,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],
@@ -330,6 +332,8 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
     final expirados = comprasResumo
         .where((compra) => compra.expirado && !compra.retirado)
         .fold(0, (soma, compra) => soma + compra.quantidade);
+    final nomeLoja = _lojas.where((loja) => loja.lojaId == _lojaId).firstOrNull?.nmloja ??
+        'Escolha o estabelecimento';
 
     return PopScope(
       canPop: _lojaId == null,
@@ -362,12 +366,15 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
             children: [
               ClubbarPageHeader(
                 titulo: 'Produtos vendidos / entregues',
-                subtitulo:
-                    _lojas
-                        .where((loja) => loja.lojaId == _lojaId)
-                        .firstOrNull
-                        ?.nmloja ??
-                    'Escolha o estabelecimento',
+                subtitulo: nomeLoja,
+                subtituloWidget: Text(
+                  nomeLoja,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: ClubbarColors.textoSecundario,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               Expanded(
                 child: _carregando
@@ -560,10 +567,8 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                           if (compra.emailCliente.isNotEmpty)
                                             Text(
                                               compra.emailCliente,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                fontSize: 11,
+                                                fontSize: 13,
                                                 color: ClubbarColors
                                                     .textoSecundario,
                                               ),
@@ -572,7 +577,7 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                           Text(
                                             '${compra.loja} • Compra em ${_data.format(compra.dataCompra)}',
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color:
                                                   ClubbarColors.textoSecundario,
                                             ),
@@ -612,9 +617,9 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                             Text(
                                               '${compra.expirado ? 'Expirou' : 'Expira'} em ${DateFormat('dd/MM/yyyy').format(compra.dataValidade!)}',
                                               style: const TextStyle(
-                                                fontSize: 11,
-                                                color: ClubbarColors
-                                                    .textoSecundario,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: ClubbarColors.erro,
                                               ),
                                             ),
                                           ],
@@ -624,7 +629,7 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                             Text(
                                               'Entregue em ${_data.format(compra.dataRetirada!)}${compra.responsavelRetirada.isEmpty ? '' : ' • ${compra.responsavelRetirada}'}',
                                               style: const TextStyle(
-                                                fontSize: 11,
+                                                fontSize: 13,
                                                 color: ClubbarColors
                                                     .textoSecundario,
                                               ),
