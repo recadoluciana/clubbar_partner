@@ -500,6 +500,38 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
       );
   }
 
+  double? _numero(dynamic valor) => double.tryParse('${valor ?? ''}'.trim().replaceAll(',', '.'));
+  double? _fatorUnidade(String unidade) {
+    switch (unidade.trim().toLowerCase()) {
+      case 'mg': return 0.000001;
+      case 'g': return 0.001;
+      case 'kg': return 1;
+      case 'ml': return 0.001;
+      case 'l': return 1;
+      case 'un': case 'm': case 'cm': return 1;
+      default: return null;
+    }
+  }
+  double? _custoIngrediente(Map<String, dynamic> item) {
+    if (item['produto_id'] == null) return null;
+    final produto = _produtos.where((p) => p['produto_id'] == item['produto_id']).firstOrNull;
+    if (produto == null) return null;
+    final preco = _numero(produto['vrprecopadrao']);
+    final quantidade = _numero(item['quantidade']);
+    final unidadeProduto = produto['unidade_medida']?.toString() ?? '';
+    final unidadeIngrediente = item['unidade']?.toString() ?? '';
+    final fatorProduto = _fatorUnidade(unidadeProduto);
+    final fatorIngrediente = _fatorUnidade(unidadeIngrediente);
+    if (preco == null || quantidade == null || fatorProduto == null || fatorIngrediente == null) return null;
+    final peso = ['mg', 'g', 'kg'];
+    final volume = ['ml', 'l'];
+    final mesmaGrandeza = (peso.contains(unidadeProduto.toLowerCase()) && peso.contains(unidadeIngrediente.toLowerCase())) ||
+        (volume.contains(unidadeProduto.toLowerCase()) && volume.contains(unidadeIngrediente.toLowerCase())) ||
+        unidadeProduto.toLowerCase() == unidadeIngrediente.toLowerCase();
+    return mesmaGrandeza ? preco * quantidade * fatorIngrediente / fatorProduto : null;
+  }
+  String _reais(double valor) => 'R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')}';
+
   Future<void> _carregar() async {
     try {
       final dados = await Future.wait([
@@ -915,6 +947,30 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                               'Ingredientes e subreceitas',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            if (_ingredientes.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Card(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                child: ListTile(
+                                  leading: const Icon(Icons.calculate_outlined),
+                                  title: Text(_ingredientes.any((item) => _custoIngrediente(item) == null)
+                                      ? 'Custo parcial da receita'
+                                      : 'Total gasto para fazer a receita'),
+                                  subtitle: Text(_ingredientes.any((item) => _custoIngrediente(item) == null)
+                                      ? 'Alguns ingredientes ou subreceitas não foram calculados.'
+                                      : 'Calculado pelo preço das matérias-primas'),
+                                  trailing: Text(
+                                    _reais(_ingredientes.fold<double>(
+                                      0,
+                                      (total, item) => total + (_custoIngrediente(item) ?? 0),
+                                    )),
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             Align(
                               alignment: Alignment.centerLeft,
                               child: TextButton.icon(
@@ -944,6 +1000,12 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         ),
                       );
                     final item = _ingredientes[i - 1];
+                    final produto = item['produto_id'] == null
+                        ? null
+                        : _produtos
+                              .where((p) => p['produto_id'] == item['produto_id'])
+                              .firstOrNull;
+                    final custo = _custoIngrediente(item);
                     return Card(
                       child: ListTile(
                         leading: Icon(
@@ -953,7 +1015,9 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         ),
                         title: Text('${item['nome']}'),
                         subtitle: Text(
-                          '${formatarQuantidadeComUnidade(item['quantidade'], '${item['unidade']}')} • ${item['produto_id'] == null ? 'Subreceita' : 'Produto'}',
+                          '${formatarQuantidadeComUnidade(item['quantidade'], '${item['unidade']}')} • ${item['produto_id'] == null ? 'Subreceita' : 'Produto'}'
+                          '${produto == null ? '' : '\nPreço: ${_reais(_numero(produto['vrprecopadrao']) ?? 0)} / ${produto['unidade_medida'] ?? 'unidade'}'}'
+                          '${custo == null ? '' : '\nCusto utilizado: ${_reais(custo)}'}',
                         ),
                         onTap: item['subreceita_id'] == null
                             ? null
