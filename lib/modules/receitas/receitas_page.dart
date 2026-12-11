@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
+import 'package:printing/printing.dart';
 import '../../core/config/api_config.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/services/http_with_timeout.dart' as http;
@@ -12,6 +15,7 @@ import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import 'materias_primas_page.dart';
 import 'quantidade_receita.dart';
+import 'relatorio_receita_pdf.dart';
 
 class ReceitasPage extends StatefulWidget {
   final int organizacaoId;
@@ -397,6 +401,8 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   List<Map<String, dynamic>> _unidades = [];
   bool _carregando = true;
   bool _salvandoDetalhes = false;
+  bool _dadosDisponiveis = false;
+  bool _gerandoRelatorio = false;
   final _modo = TextEditingController();
   List<String> _fotos = [];
   String get _receitaBase =>
@@ -532,7 +538,64 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
   }
   String _reais(double valor) => 'R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')}';
 
+  Future<void> _imprimirReceita({required bool custos}) async {
+    if (_gerandoRelatorio || !_dadosDisponiveis) return;
+    setState(() => _gerandoRelatorio = true);
+    try {
+      Uint8List? imagem;
+      var fotoIndisponivel = false;
+      if (!custos && _fotos.isNotEmpty) {
+        try {
+          final resposta = await http.get(Uri.parse(ApiConfig.buildUrl(_fotos.first)));
+          if (resposta.statusCode < 200 || resposta.statusCode >= 300 || resposta.bodyBytes.isEmpty) {
+            throw Exception('Foto indisponível');
+          }
+          // O cadastro aceita WebP, que precisa ser convertido para o PDF.
+          final codec = await ui.instantiateImageCodec(resposta.bodyBytes);
+          try {
+            final frame = await codec.getNextFrame();
+            try {
+              final bytes = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+              if (bytes == null) throw Exception('Foto indisponível');
+              imagem = bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+            } finally {
+              frame.image.dispose();
+            }
+          } finally {
+            codec.dispose();
+          }
+        } catch (_) {
+          fotoIndisponivel = true;
+        }
+      }
+      final pdf = await RelatorioReceitaPdf.gerar(
+        nome: '${widget.receita['nome'] ?? 'Receita'}',
+        modoPreparo: _modo.text,
+        ingredientes: _ingredientes,
+        produtos: _produtos,
+        custoIngrediente: _custoIngrediente,
+        custos: custos,
+        foto: imagem,
+      );
+      if (!mounted) return;
+      if (fotoIndisponivel) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Não foi possível carregar a foto; a ficha será aberta sem ela.'),
+        ));
+      }
+      await Printing.layoutPdf(
+        name: custos ? 'custos-receita.pdf' : 'receita-producao.pdf',
+        onLayout: (_) async => pdf,
+      );
+    } catch (_) {
+      _erro('Não foi possível preparar a impressão. Tente novamente.');
+    } finally {
+      if (mounted) setState(() => _gerandoRelatorio = false);
+    }
+  }
+
   Future<void> _carregar() async {
+    if (mounted) setState(() { _carregando = true; _dadosDisponiveis = false; });
     try {
       final dados = await Future.wait([
         ApiService.get(_base),
@@ -554,6 +617,7 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           _carregando = false;
+          _dadosDisponiveis = true;
         });
     } catch (e) {
       if (mounted) setState(() => _carregando = false);
@@ -858,6 +922,23 @@ class _IngredientesReceitaPageState extends State<IngredientesReceitaPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: _gerandoRelatorio || !_dadosDisponiveis ? null : () => _imprimirReceita(custos: false),
+                                  icon: const Icon(Icons.print_outlined),
+                                  label: Text(_gerandoRelatorio ? 'Preparando impressão...' : 'Imprimir receita para produção'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _gerandoRelatorio || !_dadosDisponiveis ? null : () => _imprimirReceita(custos: true),
+                                  icon: const Icon(Icons.request_quote_outlined),
+                                  label: const Text('Imprimir custo da receita'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
                             Text(
                               'Fotos da receita',
                               style: Theme.of(context).textTheme.titleMedium,
