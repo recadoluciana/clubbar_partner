@@ -463,7 +463,7 @@ class _AcompanhamentoVendasPageState extends State<AcompanhamentoVendasPage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Ingressos vendidos',
+            'Ingressos resgatados/vendidos',
             style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
@@ -482,7 +482,7 @@ class _AcompanhamentoVendasPageState extends State<AcompanhamentoVendasPage> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Selecione um evento para consultar ingressos vendidos e valores por lote, setor e tipo.',
+            'Selecione um evento para consultar ingressos resgatados ou vendidos e valores por lote, setor e tipo.',
             style: TextStyle(color: ClubbarColors.textoSecundario),
           ),
           const SizedBox(height: 10),
@@ -585,7 +585,7 @@ class _AcompanhamentoVendasPageState extends State<AcompanhamentoVendasPage> {
             ClubbarPageHeader(
               titulo: widget.tipo == TipoAcompanhamento.produtos
                   ? 'Produtos a entregar'
-                  : 'Ingressos vendidos',
+                  : 'Ingressos resgatados/vendidos',
               subtitulo: widget.tipo == TipoAcompanhamento.produtos
                   ? 'Acompanhamento de produtos pendentes'
                   : _lojas

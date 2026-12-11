@@ -365,7 +365,15 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
           child: Column(
             children: [
               ClubbarPageHeader(
-                titulo: 'Produtos vendidos / entregues',
+                titulo: 'Produtos vendidos/resgatados/entregues',
+                tituloWidget: const Text(
+                  'Produtos vendidos/resgatados/entregues',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: ClubbarColors.primariaEscuro,
+                  ),
+                ),
                 subtitulo: nomeLoja,
                 subtituloWidget: Text(
                   nomeLoja,
