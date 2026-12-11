@@ -844,17 +844,15 @@ class _AgendaMensalPageState extends State<AgendaMensalPage> {
                                         ),
                                       ),
                                       Text(
-                                        '${evento.atracoes.length} atração(ões)',
-                                        style: const TextStyle(fontSize: 10),
-                                      ),
-                                      Text(
                                         rotulo,
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
                                           color: status == 'ATIVO'
                                               ? const Color(0xFF176D35)
-                                              : const Color(0xFF775300),
+                                              : status == 'RASCUNHO' || status == 'INATIVO'
+                                                  ? const Color(0xFFC62828)
+                                                  : const Color(0xFF775300),
                                         ),
                                       ),
                                     ],
