@@ -941,7 +941,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               icone: Icons.confirmation_number_rounded,
                               filhos: [
                                 _opcao(
-                                  titulo: 'Ingressos vendidos',
+                                  titulo: 'Ingressos vendidos/entregues',
                                   subtitulo:
                                       'Acompanhe as vendas de ingressos por evento.',
                                   icone: Icons.monitor_heart_rounded,
