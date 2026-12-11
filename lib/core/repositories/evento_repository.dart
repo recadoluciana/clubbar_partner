@@ -12,6 +12,14 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
 class EventoRepository {
+  Future<List<int>> previaNarracao(int eventoId) async {
+    final response = await ApiService.post('/eventos/$eventoId/narracao/previa', {});
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_mensagemErro(response.body, 'Não foi possível gerar a narração.'));
+    }
+    return response.bodyBytes;
+  }
+
   Future<void> enviarAudioEvento(int eventoId, String nome, List<int> bytes) async {
     final request = http.MultipartRequest('PUT', Uri.parse('${ApiConfig.baseUrl}/eventos/$eventoId/audio'));
     final token = await StorageService.getToken();

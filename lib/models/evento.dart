@@ -19,6 +19,7 @@ class Evento {
 
   final String? urlbannerevento;
   final String? urlaudioevento;
+  final String? textonarracaoevento;
   final String? nmlocalevento;
   final String? dsendlocevento;
 
@@ -41,6 +42,7 @@ class Evento {
     this.qtIngressosPadrao,
     this.urlbannerevento,
     this.urlaudioevento,
+    this.textonarracaoevento,
     this.nmlocalevento,
     this.dsendlocevento,
   });
@@ -67,6 +69,7 @@ class Evento {
 
       urlbannerevento: json['urlbannerevento']?.toString(),
       urlaudioevento: json['urlaudioevento']?.toString(),
+      textonarracaoevento: json['textonarracaoevento']?.toString(),
       nmlocalevento: json['nmlocalevento']?.toString(),
       dsendlocevento: json['dsendlocevento']?.toString(),
     );
