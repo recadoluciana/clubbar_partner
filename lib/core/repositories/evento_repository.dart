@@ -12,6 +12,25 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
 class EventoRepository {
+  Future<void> enviarAudioEvento(int eventoId, String nome, List<int> bytes) async {
+    final request = http.MultipartRequest('PUT', Uri.parse('${ApiConfig.baseUrl}/eventos/$eventoId/audio'));
+    final token = await StorageService.getToken();
+    if (token != null && token.isNotEmpty) request.headers['Authorization'] = 'Bearer $token';
+    request.files.add(http.MultipartFile.fromBytes('arquivo', bytes, filename: nome));
+    final response = await http.sendMultipart(request);
+    final body = await response.stream.bytesToString();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_mensagemErro(body, 'Não foi possível enviar o áudio.'));
+    }
+  }
+
+  Future<void> removerAudioEvento(int eventoId) async {
+    final response = await ApiService.delete('/eventos/$eventoId/audio');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_mensagemErro(response.body, 'Não foi possível remover o áudio.'));
+    }
+  }
+
   Future<List<EventoModeloAtracao>> listarAtracoesPadrao(int modeloId) async {
     final response = await ApiService.get(
       '/eventos-modelos/$modeloId/atracoes',

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/repositories/atracao_repository.dart';
@@ -69,6 +70,42 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
   late String? _eventoBanner;
   Uint8List? _bannerPreview;
   bool _alterandoPublicacao = false;
+  bool _enviandoAudio = false;
+
+  Future<void> _escolherAudio() async {
+    try {
+      final resultado = await FilePicker.pickFiles(
+        type: FileType.custom, allowedExtensions: ['mp3', 'm4a', 'wav'], withData: true,
+      );
+      if (resultado == null || !mounted) return;
+      final arquivo = resultado.files.single;
+      if (arquivo.bytes == null || arquivo.size > 12 * 1024 * 1024) {
+        AppSnackBar.erro(context, 'Escolha um áudio de até 12 MB.');
+        return;
+      }
+      setState(() => _enviandoAudio = true);
+      await _eventoRepo.enviarAudioEvento(widget.eventoId, arquivo.name, arquivo.bytes!);
+      await _carregar();
+      if (mounted) AppSnackBar.sucesso(context, 'Áudio do evento salvo.');
+    } catch (erro) {
+      if (mounted) AppSnackBar.erro(context, erro.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _enviandoAudio = false);
+    }
+  }
+
+  Future<void> _removerAudio() async {
+    try {
+      setState(() => _enviandoAudio = true);
+      await _eventoRepo.removerAudioEvento(widget.eventoId);
+      await _carregar();
+      if (mounted) AppSnackBar.sucesso(context, 'Áudio removido.');
+    } catch (erro) {
+      if (mounted) AppSnackBar.erro(context, erro.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _enviandoAudio = false);
+    }
+  }
 
   @override
   void initState() {
@@ -2057,6 +2094,23 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
       _cardAgendamento(),
       const SizedBox(height: 12),
       _cardHorarioEvento(),
+      const SizedBox(height: 12),
+      ClubbarCard(
+        child: ListTile(
+          leading: const Icon(Icons.music_note, color: ClubbarColors.primariaEscuro),
+          title: const Text('Música do evento'),
+          subtitle: Text((_evento?.urlaudioevento ?? '').isEmpty
+              ? 'Nenhum áudio. MP3, M4A ou WAV de até 12 MB.'
+              : 'Áudio cadastrado para o carrossel.'),
+          trailing: _somenteConsulta ? null : Wrap(children: [
+            IconButton(onPressed: _enviandoAudio ? null : _escolherAudio,
+              icon: const Icon(Icons.upload_file), tooltip: 'Enviar áudio'),
+            if ((_evento?.urlaudioevento ?? '').isNotEmpty)
+              IconButton(onPressed: _enviandoAudio ? null : _removerAudio,
+                icon: const Icon(Icons.delete_outline), tooltip: 'Remover áudio'),
+          ]),
+        ),
+      ),
       const SizedBox(height: 12),
       ClubbarCard(
         child: Column(
