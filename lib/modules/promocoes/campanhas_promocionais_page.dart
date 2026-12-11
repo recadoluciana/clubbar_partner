@@ -15,6 +15,7 @@ import '../../core/widgets/clubbar_page_header.dart';
 import '../../core/widgets/app_snackbar.dart';
 import 'resultado_campanha_dialog.dart';
 import 'campanha_card.dart';
+import 'lembretes_fichas_card.dart';
 
 class CampanhasPromocionaisPage extends StatefulWidget {
   const CampanhasPromocionaisPage({super.key, required this.organizacaoId});
@@ -664,6 +665,11 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                                 child: const Text('Salvar rascunho'),
                               ),
                             ] else ...[
+                              LembretesFichasCard(
+                                key: ValueKey(_loja),
+                                lojaId: _loja!,
+                              ),
+                              const SizedBox(height: 16),
                               TextField(
                                 controller: _busca,
                                 decoration: const InputDecoration(
