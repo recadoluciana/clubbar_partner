@@ -607,11 +607,10 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               ),
                                             ],
                                           ),
-                                          if (compra.expirado &&
-                                              compra.dataValidade != null) ...[
+                                          if (compra.dataValidade != null) ...[
                                             const SizedBox(height: 5),
                                             Text(
-                                              'Válido até ${DateFormat('dd/MM/yyyy').format(compra.dataValidade!)}',
+                                              '${compra.expirado ? 'Expirou' : 'Expira'} em ${DateFormat('dd/MM/yyyy').format(compra.dataValidade!)}',
                                               style: const TextStyle(
                                                 fontSize: 11,
                                                 color: ClubbarColors
