@@ -37,6 +37,32 @@ class _ProdutoListPageState extends State<ProdutoListPage> {
 
   bool _carregando = true;
   bool _carregandoLojas = true;
+  bool _traduzindoProdutos = false;
+
+  Future<void> _traduzirProdutosPendentes() async {
+    final pendentes = _produtos.where((p) => '${p['nmproduto_en'] ?? ''}'.trim().isEmpty).toList();
+    if (pendentes.isEmpty) {
+      AppSnackBar.aviso(context, 'Todos os produtos desta lista já possuem nome em inglês.');
+      return;
+    }
+    setState(() => _traduzindoProdutos = true);
+    var traduzidos = 0;
+    var erros = 0;
+    for (final produto in pendentes) {
+      if (!mounted) break;
+      try {
+        final id = int.parse('${produto['produto_id']}');
+        if (await _repository.traduzirPendente(id)) traduzidos++;
+      } catch (_) {
+        erros++;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _traduzindoProdutos = false);
+    await _carregarProdutos();
+    if (!mounted) return;
+    AppSnackBar.aviso(context, '$traduzidos produto(s) traduzido(s).${erros > 0 ? ' $erros não puderam ser traduzidos; tente novamente.' : ''}');
+  }
 
   String? _erro;
 
@@ -403,6 +429,11 @@ class _ProdutoListPageState extends State<ProdutoListPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        _botaoCircularHeader(
+          tooltip: _traduzindoProdutos ? 'Traduzindo produtos...' : 'Traduzir produtos para inglês',
+          icone: Icons.translate,
+          onPressed: _carregando || _traduzindoProdutos ? null : _traduzirProdutosPendentes,
+        ),
         _botaoCircularHeader(
           tooltip: 'Atualizar',
           icone: Icons.refresh_rounded,
