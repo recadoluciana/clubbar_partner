@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
+import '../../core/repositories/produto_repository.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 
@@ -86,6 +87,18 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
     final nome = TextEditingController(
       text: item?['nmproduto']?.toString() ?? '',
     );
+    final descricao = TextEditingController(
+      text: item?['dsproduto']?.toString() ?? '',
+    );
+    final nomeEn = TextEditingController(
+      text: item?['nmproduto_en']?.toString() ?? '',
+    );
+    final descricaoEn = TextEditingController(
+      text: item?['dsproduto_en']?.toString() ?? '',
+    );
+    var traduzindo = false;
+    var revisado = false;
+    var originalAlterado = false;
     final unidadeAnterior = item?['unidade_medida']?.toString().trim() ?? '';
     final aliases = {
       'unidade': 'un',
@@ -113,106 +126,240 @@ class _MateriasPrimasPageState extends State<MateriasPrimasPage> {
     final form = GlobalKey<FormState>();
     final dados = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(
-          item == null ? 'Nova matéria-prima' : 'Editar matéria-prima',
-        ),
-        content: SizedBox(
-          width: 420,
-          child: Form(
-            key: form,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: nome,
-                    autofocus: true,
-                    maxLength: 100,
-                    decoration: const InputDecoration(
-                      labelText: 'Nome',
-                      hintText: 'Ex.: Cebola',
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, atualizarDialogo) => AlertDialog(
+          title: Text(
+            item == null ? 'Nova matéria-prima' : 'Editar matéria-prima',
+          ),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: nome,
+                      autofocus: true,
+                      maxLength: 100,
+                      onChanged: (_) {
+                        originalAlterado = true;
+                        revisado = false;
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Nome',
+                        hintText: 'Ex.: Cebola',
+                      ),
+                      validator: (v) => (v?.trim().length ?? 0) < 2
+                          ? 'Informe o nome.'
+                          : null,
                     ),
-                    validator: (v) =>
-                        (v?.trim().length ?? 0) < 2 ? 'Informe o nome.' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: unidadeSelecionada,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Unidade de medida',
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: descricao,
+                      maxLines: 2,
+                      onChanged: (_) {
+                        originalAlterado = true;
+                        revisado = false;
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Descrição (opcional)',
+                      ),
                     ),
-                    items: [
-                      if (encontrada == null && unidadeAnterior.isNotEmpty)
-                        DropdownMenuItem(
-                          value: unidadeAnterior,
-                          child: Text(
-                            '$unidadeAnterior (cadastrada anteriormente)',
+                    TextButton.icon(
+                      onPressed: traduzindo
+                          ? null
+                          : () async {
+                              final nomeOriginal = nome.text.trim();
+                              final descricaoOriginal = descricao.text.trim();
+                              if (nomeOriginal.isEmpty) {
+                                _erro('Informe o nome antes de traduzir.');
+                                return;
+                              }
+                              atualizarDialogo(() => traduzindo = true);
+                              try {
+                                final traducao = await ProdutoRepository()
+                                    .traduzir(
+                                      organizacaoId: widget.organizacaoId,
+                                      nome: nomeOriginal,
+                                      descricao: descricaoOriginal,
+                                    );
+                                if (!dialog.mounted) return;
+                                if (nome.text.trim() != nomeOriginal ||
+                                    descricao.text.trim() !=
+                                        descricaoOriginal) {
+                                  _erro(
+                                    'A matéria-prima mudou durante a tradução. Tente novamente.',
+                                  );
+                                  return;
+                                }
+                                nomeEn.text =
+                                    '${traducao['nmproduto_en'] ?? ''}';
+                                descricaoEn.text =
+                                    '${traducao['dsproduto_en'] ?? ''}';
+                                revisado = true;
+                                originalAlterado = false;
+                              } catch (e) {
+                                _erro(e);
+                              } finally {
+                                if (dialog.mounted)
+                                  atualizarDialogo(() => traduzindo = false);
+                              }
+                            },
+                      icon: const Icon(Icons.translate),
+                      label: Text(
+                        traduzindo
+                            ? 'Traduzindo...'
+                            : 'Traduzir automaticamente',
+                      ),
+                    ),
+                    TextFormField(
+                      controller: nomeEn,
+                      maxLength: 200,
+                      onChanged: (_) => revisado = true,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome em inglês',
+                      ),
+                    ),
+                    TextFormField(
+                      controller: descricaoEn,
+                      maxLines: 2,
+                      maxLength: 500,
+                      onChanged: (_) => revisado = true,
+                      decoration: const InputDecoration(
+                        labelText: 'Descrição em inglês',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: unidadeSelecionada,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Unidade de medida',
+                      ),
+                      items: [
+                        if (encontrada == null && unidadeAnterior.isNotEmpty)
+                          DropdownMenuItem(
+                            value: unidadeAnterior,
+                            child: Text(
+                              '$unidadeAnterior (cadastrada anteriormente)',
+                            ),
                           ),
-                        ),
-                      for (final unidade in _unidades)
-                        DropdownMenuItem(
-                          value: unidade['codigo'].toString(),
-                          child: Text(
-                            '${unidade['nome']} (${unidade['codigo']})',
-                            overflow: TextOverflow.ellipsis,
+                        for (final unidade in _unidades)
+                          DropdownMenuItem(
+                            value: unidade['codigo'].toString(),
+                            child: Text(
+                              '${unidade['nome']} (${unidade['codigo']})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: (v) => unidadeSelecionada = v,
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Selecione a unidade.' : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: preco,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                      ],
+                      onChanged: (v) => unidadeSelecionada = v,
+                      validator: (v) => v == null || v.isEmpty
+                          ? 'Selecione a unidade.'
+                          : null,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Preço (R\$)',
-                      helperText: 'Preço por unidade de medida informada',
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: preco,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Preço (R\$)',
+                        helperText: 'Preço por unidade de medida informada',
+                      ),
+                      validator: (v) {
+                        final n = double.tryParse(
+                          (v ?? '').trim().replaceAll(',', '.'),
+                        );
+                        return n == null || !n.isFinite || n < 0
+                            ? 'Informe um preço válido.'
+                            : null;
+                      },
                     ),
-                    validator: (v) {
-                      final n = double.tryParse(
-                        (v ?? '').trim().replaceAll(',', '.'),
-                      );
-                      return n == null || !n.isFinite || n < 0
-                          ? 'Informe um preço válido.'
-                          : null;
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: traduzindo
+                  ? null
+                  : () async {
+                      if (!form.currentState!.validate()) return;
+                      if (nomeEn.text.trim().isEmpty ||
+                          (originalAlterado && !revisado)) {
+                        atualizarDialogo(() => traduzindo = true);
+                        final nomeOriginal = nome.text.trim();
+                        final descricaoOriginal = descricao.text.trim();
+                        try {
+                          final traducao = await ProdutoRepository().traduzir(
+                            organizacaoId: widget.organizacaoId,
+                            nome: nomeOriginal,
+                            descricao: descricaoOriginal,
+                          );
+                          if (!dialog.mounted) return;
+                          if (nome.text.trim() != nomeOriginal ||
+                              descricao.text.trim() != descricaoOriginal) {
+                            _erro(
+                              'A matéria-prima mudou durante a tradução. Tente salvar novamente.',
+                            );
+                            return;
+                          }
+                          nomeEn.text = '${traducao['nmproduto_en'] ?? ''}';
+                          descricaoEn.text =
+                              '${traducao['dsproduto_en'] ?? ''}';
+                        } catch (_) {
+                          if (!dialog.mounted) return;
+                          if (originalAlterado) {
+                            nomeEn.clear();
+                            descricaoEn.clear();
+                          }
+                          _erro(
+                            'Não foi possível traduzir automaticamente. Você pode revisar a tradução depois.',
+                          );
+                        } finally {
+                          if (dialog.mounted)
+                            atualizarDialogo(() => traduzindo = false);
+                        }
+                      }
+                      if (!dialog.mounted) return;
+                      Navigator.pop(dialog, {
+                        'nmproduto': nome.text.trim(),
+                        'unidade_medida': unidadeSelecionada,
+                        'vrprecopadrao': preco.text.trim().replaceAll(',', '.'),
+                        'produto_venda': false,
+                        'sitproduto': item?['sitproduto'] ?? 'ATIVO',
+                        'dsproduto': descricao.text.trim().isEmpty
+                            ? null
+                            : descricao.text.trim(),
+                        'nmproduto_en': nomeEn.text.trim().isEmpty
+                            ? null
+                            : nomeEn.text.trim(),
+                        'dsproduto_en': descricaoEn.text.trim().isEmpty
+                            ? null
+                            : descricaoEn.text.trim(),
+                        'skuproduto': item?['skuproduto'],
+                        'urlfotoproduto': item?['urlfotoproduto'],
+                      });
+                    },
+              child: const Text('Salvar'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!form.currentState!.validate()) return;
-              Navigator.pop(dialog, {
-                'nmproduto': nome.text.trim(),
-                'unidade_medida': unidadeSelecionada,
-                'vrprecopadrao': preco.text.trim().replaceAll(',', '.'),
-                'produto_venda': false,
-                'sitproduto': item?['sitproduto'] ?? 'ATIVO',
-                'dsproduto': item?['dsproduto'],
-                'skuproduto': item?['skuproduto'],
-                'urlfotoproduto': item?['urlfotoproduto'],
-              });
-            },
-            child: const Text('Salvar'),
-          ),
-        ],
       ),
     );
     nome.dispose();
+    descricao.dispose();
+    nomeEn.dispose();
+    descricaoEn.dispose();
     preco.dispose();
     if (dados == null) return;
     try {

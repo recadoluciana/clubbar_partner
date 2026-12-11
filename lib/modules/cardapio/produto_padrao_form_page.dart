@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/repositories/cardapio_repository.dart';
+import '../../core/repositories/produto_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
@@ -13,6 +14,7 @@ class ProdutoPadraoFormPage extends StatefulWidget {
   final String nomeOrganizacao;
   final Map<String, dynamic>? item;
   final CardapioRepository? repository;
+  final ProdutoRepository? traducaoRepository;
 
   const ProdutoPadraoFormPage({
     super.key,
@@ -20,6 +22,7 @@ class ProdutoPadraoFormPage extends StatefulWidget {
     required this.nomeOrganizacao,
     this.item,
     this.repository,
+    this.traducaoRepository,
   });
 
   @override
@@ -31,6 +34,12 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nome;
   late final TextEditingController _descricao;
+  late final TextEditingController _nomeEn;
+  late final TextEditingController _descricaoEn;
+  late final ProdutoRepository _traducaoRepo;
+  bool _traduzindo = false;
+  bool _inglesRevisado = false;
+  bool _originalAlterado = false;
   late final TextEditingController _precoPadrao;
   String _situacao = 'ATIVO';
   bool _produtoVenda = true;
@@ -41,9 +50,12 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
   void initState() {
     super.initState();
     _repo = widget.repository ?? CardapioRepository();
+    _traducaoRepo = widget.traducaoRepository ?? ProdutoRepository();
     final item = widget.item ?? const <String, dynamic>{};
     _nome = TextEditingController(text: '${item['nmproduto'] ?? ''}');
     _descricao = TextEditingController(text: '${item['dsproduto'] ?? ''}');
+    _nomeEn = TextEditingController(text: '${item['nmproduto_en'] ?? ''}');
+    _descricaoEn = TextEditingController(text: '${item['dsproduto_en'] ?? ''}');
     _precoPadrao = TextEditingController(
       text: widget.item == null
           ? ''
@@ -56,7 +68,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
 
   @override
   void dispose() {
-    for (final controller in [_nome, _descricao, _precoPadrao]) {
+    for (final controller in [_nome, _descricao, _nomeEn, _descricaoEn, _precoPadrao]) {
       controller.dispose();
     }
     super.dispose();
@@ -166,6 +178,32 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
     );
   }
 
+  Future<void> _traduzir() async {
+    final nome = _nome.text.trim();
+    final descricao = _descricao.text.trim();
+    if (nome.isEmpty) throw Exception('Informe o nome do produto antes de traduzir.');
+    final resultado = await _traducaoRepo.traduzir(organizacaoId: widget.organizacaoId, nome: nome, descricao: descricao);
+    if (!mounted) return;
+    if (_nome.text.trim() != nome || _descricao.text.trim() != descricao) {
+      throw Exception('O produto mudou durante a tradução. Tente novamente.');
+    }
+    _nomeEn.text = '${resultado['nmproduto_en'] ?? ''}';
+    _descricaoEn.text = '${resultado['dsproduto_en'] ?? ''}';
+    _inglesRevisado = true;
+    _originalAlterado = false;
+  }
+
+  Future<void> _traduzirAgora() async {
+    setState(() => _traduzindo = true);
+    try {
+      await _traduzir();
+    } catch (e) {
+      if (mounted) AppSnackBar.erro(context, e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _traduzindo = false);
+    }
+  }
+
   Future<void> _salvar() async {
     if (_salvando || !_formKey.currentState!.validate()) return;
     final precoPadrao = _numeroPreco(_precoPadrao.text) ?? 0;
@@ -186,6 +224,16 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
         if (selecionados == null) return;
         cardapiosSelecionados = selecionados;
       }
+      var traducaoFalhou = false;
+      if (_produtoVenda && (_nomeEn.text.trim().isEmpty || (_originalAlterado && !_inglesRevisado))) {
+        try {
+          await _traduzir();
+        } catch (_) {
+          traducaoFalhou = true;
+          if (_originalAlterado) { _nomeEn.clear(); _descricaoEn.clear(); }
+        }
+      }
+      if (!mounted) return;
       final dados = <String, dynamic>{
         'nmproduto': _nome.text.trim(),
         'dsproduto': _descricao.text.trim().isEmpty
@@ -194,6 +242,8 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
         'vrprecopadrao': precoPadrao,
         'sitproduto': _situacao,
         'produto_venda': _produtoVenda,
+        'nmproduto_en': _nomeEn.text.trim().isEmpty ? null : _nomeEn.text.trim(),
+        'dsproduto_en': _descricaoEn.text.trim().isEmpty ? null : _descricaoEn.text.trim(),
         if (widget.item != null) 'cardapioloja_ids': cardapiosSelecionados,
       };
       if (widget.item == null) {
@@ -205,7 +255,10 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
           dados,
         );
       }
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        if (traducaoFalhou) AppSnackBar.aviso(context, 'Produto salvo, mas a tradução não ficou disponível. Tente novamente.');
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) {
         AppSnackBar.erro(context, e.toString().replaceFirst('Exception: ', ''));
@@ -242,6 +295,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
                     children: [
                       TextFormField(
                         controller: _nome,
+                        onChanged: (_) { _originalAlterado = true; _inglesRevisado = false; },
                         maxLength: 100,
                         decoration: const InputDecoration(
                           labelText: 'Nome do produto',
@@ -254,6 +308,7 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _descricao,
+                        onChanged: (_) { _originalAlterado = true; _inglesRevisado = false; },
                         maxLength: 255,
                         maxLines: 2,
                         decoration: const InputDecoration(
@@ -261,6 +316,25 @@ class _ProdutoPadraoFormPageState extends State<ProdutoPadraoFormPage> {
                           border: OutlineInputBorder(),
                         ),
                       ),
+                      if (_produtoVenda) ...[
+                        const Text('Inglês', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Text('A tradução é gerada ao salvar e pode ser revisada.'),
+                        TextButton.icon(
+                          onPressed: _traduzindo || _salvando ? null : _traduzirAgora,
+                          icon: const Icon(Icons.translate),
+                          label: Text(_traduzindo ? 'Traduzindo...' : 'Traduzir automaticamente'),
+                        ),
+                        TextFormField(
+                          controller: _nomeEn, maxLength: 200,
+                          onChanged: (_) => _inglesRevisado = true,
+                          decoration: const InputDecoration(labelText: 'Nome em inglês', border: OutlineInputBorder()),
+                        ),
+                        TextFormField(
+                          controller: _descricaoEn, maxLength: 500, maxLines: 2,
+                          onChanged: (_) => _inglesRevisado = true,
+                          decoration: const InputDecoration(labelText: 'Descrição em inglês', border: OutlineInputBorder()),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _precoPadrao,
