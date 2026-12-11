@@ -76,6 +76,7 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
     return _produtos
         .where(
           (produto) =>
+              produto['produto_venda'] != false &&
               (!_somenteSemFoto ||
                   '${produto['urlfotoproduto'] ?? ''}'.trim().isEmpty) &&
               normalizarTextoBusca('${produto['nmproduto'] ?? ''}').contains(termo),
