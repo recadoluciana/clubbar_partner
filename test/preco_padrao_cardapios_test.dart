@@ -1,4 +1,5 @@
 import 'package:clubbar_partner/core/repositories/cardapio_repository.dart';
+import 'package:clubbar_partner/core/repositories/produto_repository.dart';
 import 'package:clubbar_partner/modules/cardapio/produto_padrao_form_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,12 @@ class RepositorioTeste extends CardapioRepository {
   }
 }
 
+class TraducaoTeste extends ProdutoRepository {
+  @override
+  Future<Map<String, dynamic>> traduzir({required int organizacaoId, required String nome, required String descricao}) async =>
+      {'nmproduto_en': 'Water', 'dsproduto_en': descricao.isEmpty ? '' : 'Cold water'};
+}
+
 void main() {
   testWidgets('seleciona somente o cardápio da loja desejada', (tester) async {
     tester.view.physicalSize = const Size(700, 1000);
@@ -31,7 +38,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final repo = RepositorioTeste();
     await tester.pumpWidget(MaterialApp(home: ProdutoPadraoFormPage(
-      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo,
+      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo, traducaoRepository: TraducaoTeste(),
       item: const {'produto_id': 3, 'nmproduto': 'Água', 'vrprecopadrao': 5, 'sitproduto': 'ATIVO'},
     )));
     await tester.enterText(find.widgetWithText(TextFormField, 'Preço padrão'), '7,00');
@@ -45,13 +52,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.dadosSalvos?['cardapioloja_ids'], [11]);
     expect(repo.dadosSalvos?['vrprecopadrao'], 7);
+    expect(repo.dadosSalvos?['nmproduto_en'], 'Water');
   });
 
   testWidgets('sem alteração de preço não pergunta sobre cardápios', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final repo = RepositorioTeste();
     await tester.pumpWidget(MaterialApp(home: ProdutoPadraoFormPage(
-      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo,
+      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo, traducaoRepository: TraducaoTeste(),
       item: const {'produto_id': 3, 'nmproduto': 'Água', 'vrprecopadrao': 5, 'sitproduto': 'ATIVO'},
     )));
     await tester.tap(find.text('Salvar alterações'));
@@ -64,9 +72,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final repo = RepositorioTeste();
     await tester.pumpWidget(MaterialApp(home: ProdutoPadraoFormPage(
-      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo,
+      organizacaoId: 1, nomeOrganizacao: 'Empresa', repository: repo, traducaoRepository: TraducaoTeste(),
       item: const {'produto_id': 3, 'nmproduto': 'Água', 'vrprecopadrao': 5, 'sitproduto': 'ATIVO'},
     )));
+    await tester.scrollUntilVisible(find.widgetWithText(TextFormField, 'Preço padrão'), 200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
     await tester.enterText(find.widgetWithText(TextFormField, 'Preço padrão'), '7,00');
     await tester.tap(find.text('Salvar alterações'));
     await tester.pump();

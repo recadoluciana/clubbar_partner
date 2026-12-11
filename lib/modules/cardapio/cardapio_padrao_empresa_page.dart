@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/repositories/cardapio_repository.dart';
+import '../../core/repositories/produto_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
@@ -34,6 +35,29 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
   int? _produtoComSituacaoAlterando;
   String _pesquisa = '';
   bool _somenteSemFoto = false;
+  bool _traduzindo = false;
+
+  Future<void> _traduzirPendentes() async {
+    final pendentes = _produtos.where((p) => p['produto_venda'] != false && '${p['nmproduto_en'] ?? ''}'.trim().isEmpty).toList();
+    if (pendentes.isEmpty) {
+      AppSnackBar.aviso(context, 'Os produtos de venda já possuem tradução.');
+      return;
+    }
+    setState(() => _traduzindo = true);
+    final traducao = ProdutoRepository();
+    var total = 0;
+    var falhas = 0;
+    for (final produto in pendentes) {
+      if (!mounted) break;
+      try {
+        if (await traducao.traduzirPendente(int.parse('${produto['produto_id']}'))) total++;
+      } catch (_) { falhas++; }
+    }
+    if (!mounted) return;
+    setState(() => _traduzindo = false);
+    await _carregar();
+    if (mounted) AppSnackBar.aviso(context, '$total produto(s) traduzido(s).${falhas > 0 ? ' $falhas não puderam ser traduzidos.' : ''}');
+  }
 
   @override
   void initState() {
@@ -361,6 +385,11 @@ class _CardapioPadraoEmpresaPageState extends State<CardapioPadraoEmpresaPage> {
     appBar: ClubbarAppBar(
       mostrarVoltar: true,
       actions: [
+        IconButton(
+          tooltip: _traduzindo ? 'Traduzindo produtos...' : 'Traduzir produtos para inglês',
+          onPressed: _carregando || _traduzindo ? null : _traduzirPendentes,
+          icon: const Icon(Icons.translate),
+        ),
         IconButton(
           tooltip: 'Atualizar',
           onPressed: _carregando ? null : _carregar,
