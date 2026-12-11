@@ -38,6 +38,7 @@ import '../reconciliacao_cancelamentos/reconciliacao_cancelamentos_page.dart';
 import '../beneficios_produtos/beneficios_produtos_page.dart';
 import '../beneficios_produtos/acompanhamento_campanhas_page.dart';
 import '../promocoes/campanhas_promocionais_page.dart';
+import '../promocoes/campanhas_automatizadas_page.dart';
 import '../receitas/receitas_page.dart';
 import '../receitas/materias_primas_page.dart';
 
@@ -864,6 +865,25 @@ class _DashboardPageState extends State<DashboardPage> {
                                           MaterialPageRoute(
                                             builder: (_) =>
                                                 CampanhasPromocionaisPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                _opcao(
+                                  titulo: 'Campanhas Automatizadas',
+                                  subtitulo:
+                                      'Configure avisos automáticos para seus clientes.',
+                                  icone: Icons.notifications_active_outlined,
+                                  onTap:
+                                      _podeVerGerencial &&
+                                          _organizacaoId != null
+                                      ? () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                CampanhasAutomatizadasPage(
                                                   organizacaoId:
                                                       _organizacaoId!,
                                                 ),
