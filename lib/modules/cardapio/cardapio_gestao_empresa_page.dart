@@ -529,7 +529,9 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
                       children: [
                         _badgeTipo('${cardapio['tipocardapio']}'),
                         Text(
-                          '${cardapio['quantidade_produtos'] ?? 0} produtos • ${_associacoes.length} lojas',
+                          'Publicados: ${cardapio['quantidade_produtos_publicados'] ?? '—'} • '
+                          'No rascunho: ${cardapio['quantidade_produtos_rascunho'] ?? '—'} • '
+                          '${_associacoes.length} ${_associacoes.length == 1 ? 'loja' : 'lojas'}',
                         ),
                       ],
                     ),
