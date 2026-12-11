@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/repositories/atracao_repository.dart';
@@ -71,6 +72,28 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
   Uint8List? _bannerPreview;
   bool _alterandoPublicacao = false;
   bool _enviandoAudio = false;
+  bool _gerandoNarracao = false;
+  final AudioPlayer _reprodutorNarracao = AudioPlayer();
+
+  Future<void> _ouvirNarracao() async {
+    try {
+      setState(() => _gerandoNarracao = true);
+      final dados = await _eventoRepo.previaNarracao(widget.eventoId);
+      if (!mounted) return;
+      await _reprodutorNarracao.stop();
+      await _reprodutorNarracao.play(BytesSource(Uint8List.fromList(dados), mimeType: 'audio/wav'));
+    } catch (erro) {
+      if (mounted) AppSnackBar.erro(context, 'Não foi possível reproduzir a prévia da narração.');
+    } finally {
+      if (mounted) setState(() => _gerandoNarracao = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reprodutorNarracao.dispose();
+    super.dispose();
+  }
 
   Future<void> _escolherAudio() async {
     try {
@@ -856,6 +879,8 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
                   vrPrecoPadrao: _evento!.vrPrecoPadrao,
                   qtIngressosPadrao: _evento!.qtIngressosPadrao,
                   urlbannerevento: _evento!.urlbannerevento,
+                  urlaudioevento: _evento!.urlaudioevento,
+                  textonarracaoevento: _evento!.textonarracaoevento,
                   nmlocalevento: _evento!.nmlocalevento,
                   dsendlocevento: _evento!.dsendlocevento,
                 );
@@ -2094,6 +2119,19 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
       _cardAgendamento(),
       const SizedBox(height: 12),
       _cardHorarioEvento(),
+      const SizedBox(height: 12),
+      ClubbarCard(
+        child: ListTile(
+          leading: const Icon(Icons.record_voice_over, color: ClubbarColors.primariaEscuro),
+          title: const Text('Apresentação do evento'),
+          subtitle: Text('${_evento?.textonarracaoevento ?? 'A apresentação usa os dados cadastrados do evento.'}\nVoz gerada por inteligência artificial.'),
+          trailing: IconButton(
+            onPressed: _gerandoNarracao ? null : _ouvirNarracao,
+            icon: _gerandoNarracao ? const CircularProgressIndicator() : const Icon(Icons.play_circle_outline),
+            tooltip: 'Ouvir prévia',
+          ),
+        ),
+      ),
       const SizedBox(height: 12),
       ClubbarCard(
         child: ListTile(
