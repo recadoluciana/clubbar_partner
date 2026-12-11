@@ -11,6 +11,20 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
 class ProdutoRepository {
+  Future<bool> traduzirPendente(int produtoId) async {
+    final response = await ApiService.post('/produtos/$produtoId/traduzir-pendente', {});
+    if (response.statusCode != 200) throw Exception('Não foi possível traduzir o produto.');
+    return jsonDecode(response.body)['traduzido'] == true;
+  }
+  Future<Map<String, dynamic>> traduzir({required int organizacaoId, required String nome, required String descricao}) async {
+    final response = await ApiService.post('/produtos/traduzir-ingles', {
+      'organizacao_id': organizacaoId, 'nome': nome, 'descricao': descricao,
+    });
+    if (response.statusCode != 200) {
+      throw Exception('Não foi possível traduzir. Você pode preencher em inglês.');
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body));
+  }
   Future<List<dynamic>> listar(int lojaId) async {
     final response = await ApiService.get(
       '/lojas/$lojaId/produtos?incluir_inativos=true',
@@ -58,6 +72,8 @@ class ProdutoRepository {
     required int categoriaId,
     required String nome,
     String descricao = '',
+    String nomeEn = '',
+    String descricaoEn = '',
     required double preco,
     String sitproduto = 'ATIVO',
     XFile? imagem,
@@ -84,6 +100,8 @@ class ProdutoRepository {
     request.fields['categoria_id'] = categoriaId.toString();
     request.fields['nmproduto'] = nome;
     request.fields['dsproduto'] = descricao;
+    request.fields['nmproduto_en'] = nomeEn;
+    request.fields['dsproduto_en'] = descricaoEn;
     request.fields['vrprecoprod'] = preco.toString();
     request.fields['sitproduto'] = sitproduto;
     request.fields['idtipoproduto'] = 'P';
@@ -122,6 +140,8 @@ class ProdutoRepository {
     int? categoriaId,
     String? nome,
     String? descricao,
+    String? nomeEn,
+    String? descricaoEn,
     double? preco,
     String? status,
     XFile? imagem,
@@ -152,6 +172,8 @@ class ProdutoRepository {
     if (descricao != null) {
       request.fields['dsproduto'] = descricao;
     }
+    if (nomeEn != null) request.fields['nmproduto_en'] = nomeEn;
+    if (descricaoEn != null) request.fields['dsproduto_en'] = descricaoEn;
     if (preco != null) {
       request.fields['vrprecoprod'] = preco.toString();
     }

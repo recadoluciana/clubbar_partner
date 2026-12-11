@@ -43,6 +43,8 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
 
   final _nomeController = TextEditingController();
   final _descricaoController = TextEditingController();
+  final _nomeEnController = TextEditingController();
+  final _descricaoEnController = TextEditingController();
   final _precoController = TextEditingController();
   final _vrDescontoController = TextEditingController();
   final _dtIniDescontoController = TextEditingController();
@@ -50,6 +52,9 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
   final _cashbackController = TextEditingController();
 
   bool _salvando = false;
+  bool _traduzindo = false;
+  bool _inglesEditado = false;
+  bool _traducaoDesatualizada = false;
   bool _carregandoCategorias = true;
 
   List<Categoria> _categorias = [];
@@ -77,6 +82,8 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
     if (produto != null) {
       _nomeController.text = (produto['nmproduto'] ?? '').toString();
       _descricaoController.text = (produto['dsproduto'] ?? '').toString();
+      _nomeEnController.text = (produto['nmproduto_en'] ?? '').toString();
+      _descricaoEnController.text = (produto['dsproduto_en'] ?? '').toString();
       _precoController.text = _formatarNumeroTela(produto['vrprecoprod']);
       _categoriaIdSelecionada = int.tryParse(
         (produto['categoria_id'] ?? '').toString(),
@@ -111,6 +118,8 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
 
     _nomeController.dispose();
     _descricaoController.dispose();
+    _nomeEnController.dispose();
+    _descricaoEnController.dispose();
     _precoController.dispose();
     _vrDescontoController.dispose();
     _dtIniDescontoController.dispose();
@@ -534,6 +543,37 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
     );
   }
 
+  Future<void> _traduzir() async {
+    if (_nomeController.text.trim().isEmpty) {
+      throw Exception('Informe o nome do produto antes de traduzir.');
+    }
+    final nomeOriginal = _nomeController.text.trim();
+    final descricaoOriginal = _descricaoController.text.trim();
+    final traducao = await _produtoRepository.traduzir(
+      organizacaoId: widget.organizacaoId,
+      nome: nomeOriginal, descricao: descricaoOriginal,
+    );
+    if (!mounted) return;
+    if (nomeOriginal != _nomeController.text.trim() || descricaoOriginal != _descricaoController.text.trim()) {
+      throw Exception('O produto mudou durante a tradução. Tente novamente.');
+    }
+    _nomeEnController.text = (traducao['nmproduto_en'] ?? '').toString();
+    _descricaoEnController.text = (traducao['dsproduto_en'] ?? '').toString();
+    _inglesEditado = true;
+    _traducaoDesatualizada = false;
+  }
+
+  Future<void> _solicitarTraducao() async {
+    setState(() => _traduzindo = true);
+    try {
+      await _traduzir();
+    } catch (e) {
+      if (mounted) AppSnackBar.erro(context, _mensagemErro(e));
+    } finally {
+      if (mounted) setState(() => _traduzindo = false);
+    }
+  }
+
   Future<void> _salvar() async {
     FocusScope.of(context).unfocus();
 
@@ -548,7 +588,24 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
       _salvando = true;
     });
 
+    bool traducaoFalhou = false;
     try {
+      final originalMudou = editando &&
+          (_nomeController.text.trim() != (widget.produto!['nmproduto'] ?? '').toString().trim() ||
+           _descricaoController.text.trim() != (widget.produto!['dsproduto'] ?? '').toString().trim());
+      if (_nomeEnController.text.trim().isEmpty || _traducaoDesatualizada || (originalMudou && !_inglesEditado)) {
+        try {
+          await _traduzir();
+        } catch (_) {
+          traducaoFalhou = true;
+          // O cadastro em português continua disponível se a tradução falhar.
+          if (originalMudou || _traducaoDesatualizada) {
+            _nomeEnController.clear();
+            _descricaoEnController.clear();
+          }
+        }
+      }
+      if (!mounted) return;
       final preco = _precoOriginal;
 
       if (preco <= 0) {
@@ -627,6 +684,8 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
           categoriaId: _categoriaIdSelecionada,
           nome: _nomeController.text.trim(),
           descricao: _descricaoController.text.trim(),
+          nomeEn: _nomeEnController.text.trim(),
+          descricaoEn: _descricaoEnController.text.trim(),
           preco: preco,
           atualizarPrecoLojas: atualizarPrecoLojas,
           status: _statusSelecionado,
@@ -645,6 +704,8 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
           categoriaId: _categoriaIdSelecionada!,
           nome: _nomeController.text.trim(),
           descricao: _descricaoController.text.trim(),
+          nomeEn: _nomeEnController.text.trim(),
+          descricaoEn: _descricaoEnController.text.trim(),
           preco: preco,
           sitproduto: _statusSelecionado,
           imagem: _imagemSelecionada,
@@ -659,12 +720,11 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
 
       if (!mounted) return;
 
-      AppSnackBar.sucesso(
-        context,
-        editando
-            ? 'Produto atualizado com sucesso.'
-            : 'Produto criado com sucesso.',
-      );
+      if (traducaoFalhou) {
+        AppSnackBar.aviso(context, 'Produto salvo, mas a tradução não ficou disponível. Abra o produto para tentar novamente.');
+      } else {
+        AppSnackBar.sucesso(context, editando ? 'Produto atualizado com sucesso.' : 'Produto criado com sucesso.');
+      }
 
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -767,6 +827,7 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _nomeController,
+            onChanged: (_) { _inglesEditado = false; _traducaoDesatualizada = true; },
             textCapitalization: TextCapitalization.words,
             decoration: _decoracaoCampo(
               label: 'Nome do produto',
@@ -790,6 +851,7 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
           const SizedBox(height: 14),
           TextFormField(
             controller: _descricaoController,
+            onChanged: (_) { _inglesEditado = false; _traducaoDesatualizada = true; },
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
             decoration: _decoracaoCampo(
@@ -797,6 +859,28 @@ class _ProdutoFormPageState extends State<ProdutoFormPage> {
               icone: Icons.description_outlined,
               hint: 'Descreva o produto',
             ),
+          ),
+          const SizedBox(height: 14),
+          const Text('Inglês', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('A tradução é gerada ao salvar. Você pode gerar e revisar antes.'),
+          TextButton.icon(
+            onPressed: _traduzindo || _salvando ? null : _solicitarTraducao,
+            icon: const Icon(Icons.translate),
+            label: Text(_traduzindo ? 'Traduzindo...' : 'Traduzir automaticamente'),
+          ),
+          TextFormField(
+            controller: _nomeEnController,
+            maxLength: 200,
+            onChanged: (_) { _inglesEditado = true; _traducaoDesatualizada = false; },
+            decoration: _decoracaoCampo(label: 'Nome em inglês', icone: Icons.translate, hint: 'Product name'),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _descricaoEnController,
+            maxLength: 500,
+            maxLines: 3,
+            onChanged: (_) { _inglesEditado = true; _traducaoDesatualizada = false; },
+            decoration: _decoracaoCampo(label: 'Descrição em inglês', icone: Icons.description_outlined, hint: 'Product description'),
           ),
           const SizedBox(height: 14),
           TextFormField(
