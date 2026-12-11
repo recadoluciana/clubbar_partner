@@ -926,7 +926,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                       : null,
                                 ),
                                 _opcao(
-                                  titulo: 'Produtos vendidos / entregues',
+                                  titulo: 'Produtos vendidos/resgatados/entregues',
                                   subtitulo:
                                       'Consulte os produtos vendidos e confira se foram entregues.',
                                   icone: Icons.receipt_long_rounded,
