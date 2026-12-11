@@ -18,6 +18,7 @@ class Evento {
   final int? qtIngressosPadrao;
 
   final String? urlbannerevento;
+  final String? urlaudioevento;
   final String? nmlocalevento;
   final String? dsendlocevento;
 
@@ -39,6 +40,7 @@ class Evento {
     this.vrPrecoPadrao = 0,
     this.qtIngressosPadrao,
     this.urlbannerevento,
+    this.urlaudioevento,
     this.nmlocalevento,
     this.dsendlocevento,
   });
@@ -64,6 +66,7 @@ class Evento {
       qtIngressosPadrao: int.tryParse('${json['qttotallote'] ?? ''}'),
 
       urlbannerevento: json['urlbannerevento']?.toString(),
+      urlaudioevento: json['urlaudioevento']?.toString(),
       nmlocalevento: json['nmlocalevento']?.toString(),
       dsendlocevento: json['dsendlocevento']?.toString(),
     );
