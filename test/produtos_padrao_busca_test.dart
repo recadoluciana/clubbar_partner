@@ -23,6 +23,7 @@ void main() {
         {'produto_id': 1, 'nmproduto': 'São Francisco', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10, 'urlfotoproduto': '/foto.jpg'},
         {'produto_id': 2, 'nmproduto': 'São João', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10},
         {'produto_id': 3, 'nmproduto': 'Acai', 'sitproduto': 'ATIVO', 'vrprecopadrao': 10},
+        {'produto_id': 4, 'nmproduto': 'Cebola', 'produto_venda': false, 'sitproduto': 'ATIVO', 'vrprecopadrao': 8},
       ]), 200, headers: {'content-type': 'application/json; charset=utf-8'},
     ));
     await http.runWithClient(() async {
@@ -33,6 +34,10 @@ void main() {
         ),
       )));
       await tester.pumpAndSettle();
+      expect(find.text('Cebola'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'cebola');
+      await tester.pumpAndSettle();
+      expect(find.text('Cebola'), findsNothing);
       for (final busca in ['Sao', 'São', 'SÃO']) {
         await tester.enterText(find.byType(TextField), busca);
         await tester.pumpAndSettle();
