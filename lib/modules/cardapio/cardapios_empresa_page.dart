@@ -202,7 +202,8 @@ class _CardapiosEmpresaPageState extends State<CardapiosEmpresaPage> {
                                 ),
                                 title: Text('${cardapio['nmcardapio']}'),
                                 subtitle: Text(
-                                  '${cardapio['tipocardapio']} • ${cardapio['quantidade_produtos'] ?? 0} produtos\n${_lojasTexto(cardapio)}',
+                                  '${cardapio['tipocardapio']} • Publicados: ${cardapio['quantidade_produtos_publicados'] ?? '—'} • '
+                                  'No rascunho: ${cardapio['quantidade_produtos_rascunho'] ?? '—'}\n${_lojasTexto(cardapio)}',
                                 ),
                                 isThreeLine: true,
                                 trailing: const Icon(
