@@ -630,8 +630,8 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               'Entregue em ${_data.format(compra.dataRetirada!)}${compra.responsavelRetirada.isEmpty ? '' : ' • ${compra.responsavelRetirada}'}',
                                               style: const TextStyle(
                                                 fontSize: 13,
-                                                color: ClubbarColors
-                                                    .textoSecundario,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF1565C0),
                                               ),
                                             ),
                                           ],
