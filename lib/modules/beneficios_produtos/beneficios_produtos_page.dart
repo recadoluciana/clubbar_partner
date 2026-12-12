@@ -35,6 +35,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   List<Loja> _lojas = const [];
   List<Map<String, dynamic>> _produtos = const [];
   List<Map<String, dynamic>> _campanhas = const [];
+  List<Map<String, dynamic>> _cardapios = const [];
   int? _lojaId;
   bool _carregando = true;
   _FiltroCampanhas _filtro = _FiltroCampanhas.ativas;
@@ -74,6 +75,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         widget.organizacaoId,
       );
       if (_lojaId != null) {
+        _cardapios = await _produtosRepo.listar(_lojaId!);
         final r = await ApiService.get(
           '/beneficios-produtos/lojas/$_lojaId?organizacao_id=${widget.organizacaoId}&incluir_inativas=true',
         );
@@ -97,6 +99,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         int.tryParse('${campanha?['produto_id']}') ??
         int.parse('${_produtos.first['produto_id']}');
     int? produtoBrindeId = int.tryParse('${campanha?['produto_brinde_id']}');
+    int? cardapioId = int.tryParse('${campanha?['cardapio_id']}');
     final nome = TextEditingController(
       text: '${campanha?['nmcampanha'] ?? ''}',
     );
@@ -265,6 +268,23 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   decoration: const InputDecoration(
                     labelText: 'Nome da campanha',
                   ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: cardapioId,
+                  decoration: const InputDecoration(
+                    labelText: 'Cardápio da promoção',
+                    helperText: 'Selecione um cardápio ou aplique a todos da loja.',
+                  ),
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem<int>(value: null, child: Text('Todos os cardápios')),
+                    ..._cardapios.map((cardapio) => DropdownMenuItem<int>(
+                      value: int.tryParse('${cardapio['cardapio_id']}'),
+                      child: Text('${cardapio['nmcardapio']}', overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (valor) => atualizar(() => cardapioId = valor),
                 ),
                 const SizedBox(height: 12),
                 InkWell(
@@ -550,6 +570,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'organizacao_id': widget.organizacaoId,
       'loja_id': _lojaId,
       'produto_id': produtoId,
+      'cardapio_id': cardapioId,
       'tipo': tipo,
       'produto_brinde_id': tipo == 'COMPRE_GANHE' ? produtoBrindeId : null,
       'nmcampanha': nome.text.trim().isEmpty
