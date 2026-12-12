@@ -262,7 +262,7 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
 
   Future<void> _criar() async {
     final form = GlobalKey<FormState>();
-    String nome = '', icone = 'category';
+    String nome = '', nomeEn = '', icone = 'category';
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -286,6 +286,12 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
                 validator: (v) => (v ?? '').trim().length < 2
                     ? 'Informe ao menos 2 caracteres.'
                     : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Nome em inglês'),
+                maxLength: 120,
+                onChanged: (v) => nomeEn = v.trim(),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -325,7 +331,7 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
       ),
     );
     if (confirmar == true && mounted) {
-      await _salvar(_rota, {'nmcategoria': nome, 'dsicone': icone});
+      await _salvar(_rota, {'nmcategoria': nome, 'nmcategoria_en': nomeEn, 'dsicone': icone});
     }
   }
 
@@ -334,6 +340,9 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
     final importada = categoria['categoriapadrao_id'] != null;
     final nomeController = TextEditingController(
       text: '${categoria['nmcategoria'] ?? ''}',
+    );
+    final nomeEnController = TextEditingController(
+      text: '${categoria['nmcategoria_en'] ?? ''}',
     );
     final iconeOriginal = '${categoria['dsicone'] ?? 'category'}';
     String icone = _icones.containsKey(iconeOriginal)
@@ -374,6 +383,12 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
                   validator: (v) => (v ?? '').trim().length < 2
                       ? 'Informe ao menos 2 caracteres.'
                       : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: nomeEnController,
+                  decoration: const InputDecoration(labelText: 'Nome em inglês'),
+                  maxLength: 120,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -425,7 +440,9 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
     );
 
     final nome = nomeController.text.trim();
+    final nomeEn = nomeEnController.text.trim();
     nomeController.dispose();
+    nomeEnController.dispose();
     if (confirmar != true || !mounted) return;
 
     setState(() => _ocupado = true);
@@ -434,7 +451,7 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
         _resposta(
           await ApiService.patch(
             '$_rota/${categoria['categoria_id']}',
-            body: {'nmcategoria': nome, 'dsicone': icone},
+            body: {'nmcategoria': nome, 'nmcategoria_en': nomeEn, 'dsicone': icone},
           ),
         );
       }
