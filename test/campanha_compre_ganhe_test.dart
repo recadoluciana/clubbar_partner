@@ -110,6 +110,9 @@ void main() {
       await tester.ensureVisible(find.text('Qui'));
       await tester.tap(find.text('Qui'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Exibir e vender apenas nos dias de consumo'));
+      await tester.tap(find.text('Exibir e vender apenas nos dias de consumo'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       expect(enviado?['tipo'], 'COMPRE_GANHE');
@@ -117,6 +120,7 @@ void main() {
       expect(enviado?['produto_brinde_id'], 2);
       expect(enviado?['cardapio_id'], 10);
       expect(enviado?['consumo_dias'], [4]);
+      expect(enviado?['exibir_apenas_dias_consumo'], isTrue);
     }, () => client);
   });
 }

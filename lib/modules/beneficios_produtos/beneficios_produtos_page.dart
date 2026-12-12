@@ -134,6 +134,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     bool restringirConsumo = campanha?['consumo_inicio'] != null && campanha?['consumo_fim'] != null;
     final diasSalvos = campanha?['consumo_dias'];
     bool restringirDias = diasSalvos is List && diasSalvos.isNotEmpty;
+    bool exibirApenasDias = campanha?['exibir_apenas_dias_consumo'] == true;
     final diasConsumo = diasSalvos is List
         ? diasSalvos.map((d) => int.tryParse('$d')).whereType<int>().where((d) => d >= 1 && d <= 7).toSet()
         : <int>{};
@@ -484,6 +485,14 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       );
                     }),
                   ),
+                if (restringirDias)
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Exibir e vender apenas nos dias de consumo'),
+                    subtitle: const Text('A promoção aparece o dia inteiro nos dias selecionados. O horário de retirada continua valendo.'),
+                    value: exibirApenasDias,
+                    onChanged: (valor) => atualizar(() => exibirApenasDias = valor),
+                  ),
                 if (restringirDias && restringirConsumo)
                   const Text('Se o horário passar da meia-noite, o período pertence ao dia em que começou.', style: TextStyle(fontSize: 12)),
                 const SizedBox(height: 12),
@@ -592,6 +601,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'consumo_inicio': restringirConsumo ? horaTexto(consumoInicio) : null,
       'consumo_fim': restringirConsumo ? horaTexto(consumoFim) : null,
       'consumo_dias': restringirDias ? (diasConsumo.toList()..sort()) : null,
+      'exibir_apenas_dias_consumo': restringirDias && exibirApenasDias,
       'limite_cliente_dia': 1,
       'qtitenspacote': tipo == 'PACOTE'
           ? int.tryParse(quantidadePacote.text.trim())
