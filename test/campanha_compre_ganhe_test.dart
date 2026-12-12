@@ -77,6 +77,8 @@ void main() {
         resultado = [{'loja_id': 1, 'organizacao_id': 1, 'nmloja': 'Loja'}];
       } else if (path.endsWith('/produtos')) {
         resultado = [{'produto_id': 1, 'nmproduto': 'Heineken'}, {'produto_id': 2, 'nmproduto': 'Chaveiro'}];
+      } else if (path.endsWith('/cardapios')) {
+        resultado = [{'cardapio_id': 10, 'nmcardapio': 'Cardápio principal'}];
       } else if (path == '/beneficios-produtos' && request.method == 'POST') {
         enviado = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response('{}', 201);
@@ -97,6 +99,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chaveiro'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Todos os cardápios'));
+      await tester.tap(find.text('Todos os cardápios'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cardápio principal').last);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Restringir dias de consumo'));
       await tester.tap(find.text('Restringir dias de consumo'));
       await tester.pumpAndSettle();
@@ -108,6 +115,7 @@ void main() {
       expect(enviado?['tipo'], 'COMPRE_GANHE');
       expect(enviado?['produto_id'], 1);
       expect(enviado?['produto_brinde_id'], 2);
+      expect(enviado?['cardapio_id'], 10);
       expect(enviado?['consumo_dias'], [4]);
     }, () => client);
   });
