@@ -658,7 +658,14 @@ class RelatorioCardapioPdf {
                       ),
                     ),
                   )
-                : pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
+                : pw.ClipRRect(
+                    horizontalRadius: 8,
+                    verticalRadius: 8,
+                    child: pw.Image(
+                      pw.MemoryImage(bytes),
+                      fit: pw.BoxFit.contain,
+                    ),
+                  ),
           ),
           pw.SizedBox(width: 6),
           pw.Expanded(

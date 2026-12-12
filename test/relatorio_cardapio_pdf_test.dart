@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clubbar_partner/modules/cardapio/relatorio_cardapio_page.dart';
+import 'package:image/image.dart' as imagens;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +24,7 @@ void main() {
                 'vrpreco': 20,
                 'vrpreco_loja': 25,
                 'descontoativo': false,
+                'urlfotoproduto': p == 0 ? '/foto.png' : '',
               },
           ],
         },
@@ -37,7 +41,7 @@ void main() {
         },
         {'produto_id': 2, 'tipo': 'PERCENTUAL', 'percentual_desconto': 10},
       ],
-      {},
+      {'/foto.png': Uint8List.fromList(imagens.encodePng(imagens.Image(width: 64, height: 64)))},
     );
     expect(String.fromCharCodes(arquivo.take(4)), '%PDF');
     expect(arquivo.length, greaterThan(1000));
