@@ -9,7 +9,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('cadastra campanha com dois produtos e preço opcional', (tester) async {
+  testWidgets('cadastra destaque com dois produtos pelo preço do cardápio', (tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -35,20 +35,25 @@ void main() {
     await http.runWithClient(() async {
       await tester.pumpWidget(const MaterialApp(home: BeneficiosProdutosPage(organizacaoId: 1)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Campanha com vários produtos'));
+      expect(find.text('Campanha com vários produtos'), findsNothing);
+      await tester.tap(find.text('Nova campanha'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cortesia').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Destaque de produtos (preço do cardápio)').last);
       await tester.pumpAndSettle();
       expect(find.text('Selecionar imagem da campanha'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Nome da campanha'), 'Mini porções');
       await tester.tap(find.text('Pastel'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Preço promocional (opcional)').first, '25,00');
+      expect(find.text('Preço promocional (opcional)'), findsNothing);
       await tester.tap(find.text('Coxinha'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       expect(enviado?['nome'], 'Mini porções');
       expect(enviado?['itens'], [
-        {'produto_id': 1, 'preco_promocional': 25.0},
+        {'produto_id': 1, 'preco_promocional': null},
         {'produto_id': 2, 'preco_promocional': null},
       ]);
     }, () => client);

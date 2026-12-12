@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../../core/config/api_config.dart';
 import '../../core/repositories/cardapio_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
-import '../../core/utils/horario_brasil.dart';
 import '../../core/utils/categoria_icon_utils.dart';
 import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
@@ -558,225 +557,6 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
         }
       }
     }
-  }
-
-  Future<void> _editarDesconto(Map<String, dynamic> item) async {
-    var tipo = '${item['tipodesconto'] ?? 'NENHUM'}'.toUpperCase();
-    var inicio = DateTime.tryParse('${item['dtinidesconto'] ?? ''}');
-    var fim = DateTime.tryParse('${item['dtfimdesconto'] ?? ''}');
-    final valorController = TextEditingController(
-      text: _valor(item['vrdesconto']).toStringAsFixed(2).replaceAll('.', ','),
-    );
-    final resultado = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, atualizar) {
-          final porPercentual = tipo == 'PERCENTUAL';
-          final semDesconto = tipo == 'NENHUM';
-          return AlertDialog(
-            title: Text('Desconto • ${item['nmproduto']}'),
-            content: SizedBox(
-              width: 380,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: tipo,
-                    decoration: const InputDecoration(
-                      labelText: 'Tipo de desconto',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'NENHUM',
-                        child: Text('Sem desconto'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'PERCENTUAL',
-                        child: Text('Percentual (%)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'VALOR',
-                        child: Text('Valor fixo (R\$)'),
-                      ),
-                    ],
-                    onChanged: (valor) =>
-                        atualizar(() => tipo = valor ?? 'NENHUM'),
-                  ),
-                  if (!semDesconto) ...[
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: valorController,
-                      autofocus: true,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: porPercentual
-                            ? 'Percentual de desconto'
-                            : 'Valor do desconto',
-                        prefixText: porPercentual ? null : 'R\$ ',
-                        suffixText: porPercentual ? '%' : null,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Preço atual: ${_moeda.format(_valor(item['vrpreco']))}',
-                      style: const TextStyle(
-                        color: ClubbarColors.textoSecundario,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Início da promoção'),
-                      subtitle: Text(
-                        inicio == null
-                            ? 'Imediato'
-                            : DateFormat('dd/MM/yyyy HH:mm').format(inicio!),
-                      ),
-                      trailing: const Icon(Icons.calendar_month_outlined),
-                      onTap: () async {
-                        final data = await showDatePicker(
-                          context: context,
-                          initialDate: inicio ?? HorarioBrasil.agora(),
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2100),
-                        );
-                        if (data == null || !context.mounted) return;
-                        final hora = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(
-                            inicio ?? HorarioBrasil.agora(),
-                          ),
-                        );
-                        if (hora != null) {
-                          atualizar(
-                            () => inicio = DateTime(
-                              data.year,
-                              data.month,
-                              data.day,
-                              hora.hour,
-                              hora.minute,
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Fim da promoção'),
-                      subtitle: Text(
-                        fim == null
-                            ? 'Sem data final'
-                            : DateFormat('dd/MM/yyyy HH:mm').format(fim!),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (fim != null)
-                            IconButton(
-                              tooltip: 'Limpar fim',
-                              onPressed: () => atualizar(() => fim = null),
-                              icon: const Icon(Icons.close),
-                            ),
-                          IconButton(
-                            tooltip: 'Escolher data e hora',
-                            onPressed: () async {
-                              final data = await showDatePicker(
-                                context: context,
-                                initialDate:
-                                    fim ?? inicio ?? HorarioBrasil.agora(),
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2100),
-                              );
-                              if (data == null || !context.mounted) return;
-                              final hora = await showTimePicker(
-                                context: context,
-                                initialTime: TimeOfDay.fromDateTime(
-                                  fim ?? inicio ?? HorarioBrasil.agora(),
-                                ),
-                              );
-                              if (hora != null) {
-                                atualizar(
-                                  () => fim = DateTime(
-                                    data.year,
-                                    data.month,
-                                    data.day,
-                                    hora.hour,
-                                    hora.minute,
-                                  ),
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.calendar_month_outlined),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final desconto = semDesconto
-                      ? 0.0
-                      : double.tryParse(
-                          valorController.text.replaceAll(',', '.'),
-                        );
-                  if (desconto == null ||
-                      desconto < 0 ||
-                      (porPercentual && desconto >= 100) ||
-                      (!porPercentual && desconto >= _valor(item['vrpreco']))) {
-                    AppSnackBar.aviso(
-                      context,
-                      porPercentual
-                          ? 'Informe um percentual entre 0 e menor que 100.'
-                          : 'O desconto deve ser menor que o preço.',
-                    );
-                    return;
-                  }
-                  if (inicio != null && fim != null && !fim!.isAfter(inicio!)) {
-                    AppSnackBar.aviso(
-                      context,
-                      'O fim da promoção deve ser posterior ao início.',
-                    );
-                    return;
-                  }
-                  Navigator.pop(dialogContext, {
-                    'tipodesconto': tipo,
-                    'vrdesconto': desconto,
-                    'dtinidesconto': inicio?.toIso8601String(),
-                    'dtfimdesconto': fim?.toIso8601String(),
-                  });
-                },
-                child: const Text('Aplicar desconto'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    valorController.dispose();
-    if (resultado == null || !mounted) return;
-    setState(() {
-      item['tipodesconto'] = resultado['tipodesconto'];
-      item['vrdesconto'] = resultado['vrdesconto'];
-      item['dtinidesconto'] = resultado['tipodesconto'] == 'NENHUM'
-          ? null
-          : resultado['dtinidesconto'];
-      item['dtfimdesconto'] = resultado['tipodesconto'] == 'NENHUM'
-          ? null
-          : resultado['dtfimdesconto'];
-    });
-    _marcarAlterado();
   }
 
   Future<void> _editarCashback(Map<String, dynamic> item) async {
@@ -1443,9 +1223,6 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                               if (acao == 'preco') {
                                 _editarPreco(item);
                               }
-                              if (acao == 'desconto') {
-                                _editarDesconto(item);
-                              }
                               if (acao == 'cashback') {
                                 _editarCashback(item);
                               }
@@ -1475,16 +1252,6 @@ class _CardapioLojaEditorPageState extends State<CardapioLojaEditorPage> {
                                     color: Colors.blue,
                                   ),
                                   title: Text('Alterar preço'),
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'desconto',
-                                child: ListTile(
-                                  leading: Icon(
-                                    Icons.sell_outlined,
-                                    color: ClubbarColors.erro,
-                                  ),
-                                  title: Text('Desconto'),
                                 ),
                               ),
                               const PopupMenuItem(
