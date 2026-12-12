@@ -462,11 +462,6 @@ class _AcompanhamentoVendasPageState extends State<AcompanhamentoVendasPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Ingressos resgatados/vendidos',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 10),
           Row(
             children: [
               _filtroPeriodo('Futuros', 'FUTUROS', Icons.event_rounded),
