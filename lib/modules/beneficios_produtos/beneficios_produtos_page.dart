@@ -1,6 +1,11 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import '../../core/config/api_config.dart';
+import '../../core/services/storage_service.dart';
 import '../../core/repositories/cardapio_repository.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/api_service.dart';
@@ -35,6 +40,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   List<Loja> _lojas = const [];
   List<Map<String, dynamic>> _produtos = const [];
   List<Map<String, dynamic>> _campanhas = const [];
+  List<Map<String, dynamic>> _grupos = const [];
   List<Map<String, dynamic>> _cardapios = const [];
   int? _lojaId;
   bool _carregando = true;
@@ -84,6 +90,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
         }
+        final grupos = await ApiService.get('/beneficios-produtos/grupos/lojas/$_lojaId?organizacao_id=${widget.organizacaoId}');
+        if (grupos.statusCode == 200) {
+          _grupos = (jsonDecode(grupos.body) as List).map((e) => Map<String, dynamic>.from(e)).toList();
+        }
       }
     } catch (e) {
       if (mounted) AppSnackBar.erro(context, e.toString());
@@ -92,8 +102,132 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     }
   }
 
+  Future<void> _editarGrupo([Map<String, dynamic>? grupo]) async {
+    if (_lojaId == null || _produtos.isEmpty) return;
+    final nome = TextEditingController(text: '${grupo?['nome'] ?? ''}');
+    final selecionados = <int>{
+      for (final i in (grupo?['itens'] as List? ?? const [])) int.parse('${i['produto_id']}')
+    };
+    final precos = <int, TextEditingController>{
+      for (final p in _produtos) int.parse('${p['produto_id']}'): TextEditingController(
+        text: (grupo?['itens'] as List? ?? const []).where((i) => '${i['produto_id']}' == '${p['produto_id']}').map((i) => '${i['preco_promocional'] ?? ''}').firstOrNull ?? '')
+    };
+    var inicio = HorarioBrasil.deTextoBrasil(grupo?['inicio']) ?? HorarioBrasil.agora();
+    var fim = HorarioBrasil.deTextoBrasil(grupo?['fim']);
+    int? cardapio = int.tryParse('${grupo?['cardapio_id']}');
+    String? url = grupo?['urlimagem']?.toString();
+    XFile? imagem;
+    Uint8List? bytes;
+    final ok = await showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, atualiza) {
+      Future<void> data(bool primeira) async {
+        final valor = primeira ? inicio : fim ?? inicio;
+        final dia = await showDatePicker(context: c, initialDate: valor, firstDate: DateTime(2020), lastDate: DateTime(2100));
+        if (dia == null || !c.mounted) return;
+        final hora = await showTimePicker(context: c, initialTime: TimeOfDay.fromDateTime(valor));
+        if (hora == null) return;
+        atualiza(() { final v = DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute); if (primeira) { inicio = v; } else { fim = v; } });
+      }
+      return AlertDialog(title: Text(grupo == null ? 'Campanha de produtos' : 'Editar campanha de produtos'),
+        content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nome, decoration: const InputDecoration(labelText: 'Nome da campanha')),
+          DropdownButtonFormField<int?>(initialValue: cardapio, decoration: const InputDecoration(labelText: 'Cardápio'),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text('Todos os cardápios')),
+              for (final x in _cardapios) DropdownMenuItem<int?>(value: int.tryParse('${x['cardapio_id']}'), child: Text('${x['nmcardapio']}'))],
+            onChanged: (v) => atualiza(() => cardapio = v)),
+          OutlinedButton.icon(icon: const Icon(Icons.photo), label: const Text('Selecionar imagem da campanha'), onPressed: () async {
+            final f = await ImagePicker().pickImage(source: ImageSource.gallery);
+            if (f == null) return;
+            final b = await f.readAsBytes();
+            if (b.length > 1024 * 1024) { if (mounted) AppSnackBar.aviso(context, 'Imagem deve ter até 1 MB.'); return; }
+            atualiza(() { imagem = f; bytes = b; });
+          }),
+          if (bytes != null) Image.memory(bytes!, height: 80) else if (url != null && url!.isNotEmpty) Image.network(ApiConfig.buildUrl(url!), height: 80),
+          if (bytes != null || (url?.isNotEmpty ?? false)) TextButton(onPressed: () => atualiza(() { imagem = null; bytes = null; url = null; }), child: const Text('Remover imagem')),
+          TextButton(onPressed: () => data(true), child: Text('Início: ${inicio.day}/${inicio.month}/${inicio.year} ${inicio.hour.toString().padLeft(2,'0')}:${inicio.minute.toString().padLeft(2,'0')}')),
+          Row(children: [Expanded(child: TextButton(onPressed: () => data(false), child: Text(fim == null ? 'Definir término (opcional)' : 'Término: ${fim!.day}/${fim!.month}/${fim!.year} ${fim!.hour.toString().padLeft(2,'0')}:${fim!.minute.toString().padLeft(2,'0')}'))),
+            if (fim != null) IconButton(onPressed: () => atualiza(() => fim = null), icon: const Icon(Icons.clear))]),
+          const Text('Selecione os produtos e, se desejar, informe um preço promocional para cada um. Sem preço informado, vale o preço do cardápio.'),
+          OutlinedButton.icon(icon: const Icon(Icons.playlist_add), label: const Text('Selecionar produtos de uma categoria'), onPressed: () async {
+            final disponiveis = _cardapios.where((m) => (m['versoes'] as List? ?? const []).any((v) => v['statusversao'] == 'PUBLICADA')).toList();
+            if (disponiveis.isEmpty) { if (mounted) AppSnackBar.aviso(context, 'Não há cardápios publicados para selecionar.'); return; }
+            final escolhido = await showDialog<Map<String, dynamic>>(context: c, builder: (d) => SimpleDialog(
+              title: const Text('Escolha o cardápio'), children: [for (final m in disponiveis)
+                SimpleDialogOption(onPressed: () => Navigator.pop(d, m), child: Text('${m['nmcardapio']}'))]));
+            if (escolhido == null || !c.mounted) return;
+            try {
+              final versao = (escolhido['versoes'] as List).firstWhere((v) => v['statusversao'] == 'PUBLICADA');
+              final conteudo = await _produtosRepo.consultarVersao(int.parse('${versao['cardapioversao_id']}'), lojaId: _lojaId);
+              if (!c.mounted) return;
+              final categorias = (conteudo['categorias'] as List? ?? const []);
+              final categoria = await showDialog<Map>(context: c, builder: (d) => SimpleDialog(
+                title: const Text('Escolha a categoria'), children: [for (final cat in categorias)
+                  SimpleDialogOption(onPressed: () => Navigator.pop(d, cat), child: Text('${cat['nmcategoria']}'))]));
+              if (categoria == null || !c.mounted) return;
+              atualiza(() { for (final item in (categoria['itens'] as List? ?? const [])) {
+                final id = int.tryParse('${item['produto_id']}');
+                if (id != null && precos.containsKey(id)) selecionados.add(id);
+              }});
+            } catch (_) { if (mounted) AppSnackBar.erro(context, 'Não foi possível carregar a categoria.'); }
+          }),
+          for (final produto in _produtos) CheckboxListTile(dense: true, title: Text('${produto['nmproduto']}'),
+            value: selecionados.contains(int.parse('${produto['produto_id']}')), onChanged: (v) => atualiza(() {
+              final id = int.parse('${produto['produto_id']}'); if (v == true) { selecionados.add(id); } else { selecionados.remove(id); }
+            }), subtitle: selecionados.contains(int.parse('${produto['produto_id']}'))
+              ? TextField(controller: precos[int.parse('${produto['produto_id']}')], keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Preço promocional (opcional)', hintText: 'Vazio: preço do cardápio'))
+              : null),
+        ]))),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () {
+            if (nome.text.trim().length < 2 || selecionados.isEmpty || (fim != null && !fim!.isAfter(inicio))) {
+              AppSnackBar.aviso(context, 'Informe o nome, selecione produtos e confira o período.');
+              return;
+            }
+            for (final id in selecionados) {
+              final texto = precos[id]!.text.trim().replaceAll(',', '.');
+              final valor = double.tryParse(texto);
+              if (texto.isNotEmpty && (valor == null || !valor.isFinite || valor <= 0)) {
+                AppSnackBar.aviso(context, 'Informe um preço promocional válido.');
+                return;
+              }
+            }
+            Navigator.pop(c, true);
+          }, child: const Text('Salvar'))]);
+    }));
+    if (ok != true || !mounted) return;
+    try {
+      if (imagem != null && bytes != null) {
+        final token = await StorageService.getToken();
+        final req = http.MultipartRequest('POST', Uri.parse('${ApiConfig.baseUrl}/campanhas-promocionais/lojas/$_lojaId/banner'));
+        if (token != null && token.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
+        req.files.add(http.MultipartFile.fromBytes('arquivo', bytes!, filename: imagem!.name));
+        final resp = await http.Response.fromStream(await req.send());
+        if (resp.statusCode != 201) throw Exception('Não foi possível enviar a imagem.');
+        url = (jsonDecode(resp.body) as Map)['url'] as String;
+      }
+      final valores = <int, double?>{};
+      for (final id in selecionados) {
+        final texto = precos[id]!.text.trim().replaceAll(',', '.');
+        final valor = texto.isEmpty ? null : double.tryParse(texto);
+        if (texto.isNotEmpty && (valor == null || valor <= 0)) throw Exception('Informe um preço promocional válido.');
+        valores[id] = valor;
+      }
+      final dados = {'organizacao_id': widget.organizacaoId, 'loja_id': _lojaId, 'nome': nome.text.trim(),
+        'cardapio_id': cardapio, 'urlimagem': url, 'inicio': inicio.toIso8601String(), 'fim': fim?.toIso8601String(),
+        'situacao': grupo?['situacao'] ?? 'ATIVA', 'itens': [for (final id in selecionados) {'produto_id': id, 'preco_promocional': valores[id]}]};
+      final resposta = grupo == null ? await ApiService.post('/beneficios-produtos/grupos', dados)
+          : await ApiService.put('/beneficios-produtos/grupos/${grupo['grupo_id']}', dados);
+      if (resposta.statusCode < 200 || resposta.statusCode >= 300) throw Exception('${jsonDecode(resposta.body)['detail']}');
+      await _carregar();
+      if (mounted) AppSnackBar.sucesso(context, 'Campanha salva.');
+    } catch (e) { if (mounted) AppSnackBar.erro(context, e.toString()); }
+  }
+
   Future<void> _nova([Map<String, dynamic>? campanha]) async {
     if (_lojaId == null || _produtos.isEmpty) return;
+    XFile? imagem;
+    Uint8List? imagemBytes;
+    var urlImagem = campanha?['urlimagem']?.toString();
     String tipo = '${campanha?['tipo'] ?? 'CORTESIA'}';
     int produtoId =
         int.tryParse('${campanha?['produto_id']}') ??
@@ -167,6 +301,25 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.image_outlined),
+                  label: Text(imagem != null || (urlImagem?.isNotEmpty ?? false) ? 'Alterar imagem da campanha' : 'Adicionar imagem da campanha'),
+                  onPressed: () async {
+                    final selecionada = await ImagePicker().pickImage(source: ImageSource.gallery);
+                    if (selecionada == null) return;
+                    final bytes = await selecionada.readAsBytes();
+                    if (bytes.length > 1024 * 1024) {
+                      if (context.mounted) AppSnackBar.aviso(context, 'Selecione uma imagem JPG ou PNG de até 1 MB.');
+                      return;
+                    }
+                    atualizar(() { imagem = selecionada; imagemBytes = bytes; });
+                  },
+                ),
+                if (imagemBytes != null) Image.memory(imagemBytes!, height: 90, fit: BoxFit.contain)
+                else if (urlImagem != null && urlImagem!.isNotEmpty) Image.network(ApiConfig.buildUrl(urlImagem!), height: 90, fit: BoxFit.contain),
+                if (imagem != null || (urlImagem?.isNotEmpty ?? false)) TextButton(
+                  onPressed: () => atualizar(() { imagem = null; imagemBytes = null; urlImagem = null; }),
+                  child: const Text('Remover imagem')),
                 DropdownButtonFormField(
                   initialValue: tipo,
                   items: const [
@@ -575,6 +728,20 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       }
       return;
     }
+    if (imagem != null && imagemBytes != null) {
+      try {
+        final token = await StorageService.getToken();
+        final request = http.MultipartRequest('POST', Uri.parse('${ApiConfig.baseUrl}/campanhas-promocionais/lojas/$_lojaId/banner'));
+        if (token != null && token.isNotEmpty) request.headers['Authorization'] = 'Bearer $token';
+        request.files.add(http.MultipartFile.fromBytes('arquivo', imagemBytes!, filename: imagem!.name));
+        final resposta = await http.Response.fromStream(await request.send());
+        if (resposta.statusCode != 201) throw Exception('Não foi possível enviar a imagem.');
+        urlImagem = (jsonDecode(resposta.body) as Map)['url'] as String;
+      } catch (_) {
+        if (mounted) AppSnackBar.erro(context, 'Não foi possível enviar a imagem da campanha.');
+        return;
+      }
+    }
     final dados = {
       'organizacao_id': widget.organizacaoId,
       'loja_id': _lojaId,
@@ -593,6 +760,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 ? 'Promoção por quantidade'
                 : 'Cortesia de produto')
           : nome.text.trim(),
+      'urlimagem': urlImagem,
       'dthrinicio': inicio.toIso8601String(),
       'dthrfim': possuiFim ? fim!.toIso8601String() : null,
       'mostrar_fim_cardapio': mostrarFimCardapio,
@@ -739,12 +907,12 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   titulo: 'Cortesias e promoções',
                   subtitulo:
                       'Planeje campanhas sem alterar ou republicar o cardápio.',
-                  trailing: FilledButton.icon(
-                    onPressed: _nova,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Nova campanha'),
-                  ),
+                  trailing: FilledButton.icon(onPressed: _nova, icon: const Icon(Icons.add_rounded), label: const Text('Nova campanha')),
                 ),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                    onPressed: _editarGrupo, icon: const Icon(Icons.library_add_outlined),
+                    label: const Text('Campanha com vários produtos')))),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -803,7 +971,31 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (_campanhasExibidas.isEmpty)
+                for (final grupo in _grupos.where((g) {
+                  final ativa = '${g['situacao']}' == 'ATIVA';
+                  return _filtro == _FiltroCampanhas.todas || (_filtro == _FiltroCampanhas.ativas ? ativa : !ativa);
+                })) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Card(child: ListTile(
+                  leading: (grupo['urlimagem']?.toString().isNotEmpty ?? false)
+                    ? Image.network(ApiConfig.buildUrl('${grupo['urlimagem']}'), width: 60, height: 60, fit: BoxFit.cover)
+                    : const Icon(Icons.collections_outlined),
+                  title: Text('${grupo['nome']}'),
+                  subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos • ${grupo['situacao'] == 'ATIVA' ? 'Ativa' : 'Inativa'}'),
+                  trailing: Wrap(children: [
+                    IconButton(tooltip: grupo['situacao'] == 'ATIVA' ? 'Inativar campanha' : 'Ativar campanha',
+                      icon: Icon(grupo['situacao'] == 'ATIVA' ? Icons.toggle_on : Icons.toggle_off),
+                      onPressed: () async {
+                        final r = await ApiService.patch('/beneficios-produtos/grupos/${grupo['grupo_id']}/situacao',
+                          body: {'situacao': grupo['situacao'] == 'ATIVA' ? 'INATIVA' : 'ATIVA'});
+                        if (r.statusCode >= 200 && r.statusCode < 300) { await _carregar(); }
+                        else if (mounted) { AppSnackBar.erro(context, 'Não foi possível alterar a campanha.'); }
+                      }),
+                    IconButton(tooltip: 'Editar campanha de produtos', icon: const Icon(Icons.edit_outlined), onPressed: () => _editarGrupo(grupo)),
+                  ]),
+                ))),
+                if (_campanhasExibidas.isEmpty && !_grupos.any((g) {
+                  final ativa = '${g['situacao']}' == 'ATIVA';
+                  return _filtro == _FiltroCampanhas.todas || (_filtro == _FiltroCampanhas.ativas ? ativa : !ativa);
+                }))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Card(
