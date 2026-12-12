@@ -499,12 +499,20 @@ class RelatorioCardapioPdf {
       corpo.add(
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 12, bottom: 6),
-          child: pw.Text(
-            '${categoria['nmcategoria']}',
-            style: pw.TextStyle(
-              fontSize: 14,
-              color: PdfColors.green800,
-              fontWeight: pw.FontWeight.bold,
+          child: pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: const pw.BoxDecoration(
+              color: PdfColors.red900,
+              borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
+            ),
+            child: pw.Text(
+              '${categoria['nmcategoria']}',
+              style: pw.TextStyle(
+                fontSize: 14,
+                color: PdfColors.white,
+                fontWeight: pw.FontWeight.bold,
+              ),
             ),
           ),
         ),
@@ -558,7 +566,7 @@ class RelatorioCardapioPdf {
               style: pw.TextStyle(
                 fontSize: 17,
                 fontWeight: pw.FontWeight.bold,
-                color: PdfColors.green800,
+                color: PdfColors.red900,
               ),
             ),
             pw.Text(
@@ -699,7 +707,7 @@ class RelatorioCardapioPdf {
                     style: pw.TextStyle(
                       fontSize: 9,
                       fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.green800,
+                      color: PdfColors.red900,
                     ),
                   ),
                 ),
