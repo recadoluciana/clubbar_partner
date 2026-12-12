@@ -18,6 +18,17 @@ class CardapioRepository {
       ? <String, dynamic>{}
       : jsonDecode(response.body);
 
+  Future<List<Map<String, dynamic>>> eventosParaCardapio(int organizacaoId) async {
+    final response = await ApiService.get('/organizacoes/$organizacaoId/eventos-para-cardapio');
+    if (response.statusCode != 200) throw _erro(response, 'Não foi possível carregar os eventos.');
+    return (_json(response) as List).map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> vincularEvento(int cardapioId, int? eventoId) async {
+    final response = await ApiService.put('/cardapios/$cardapioId/evento', {'evento_id': eventoId});
+    if (response.statusCode != 200) throw _erro(response, 'Não foi possível vincular o evento.');
+  }
+
   String _mensagemAmigavel(dynamic detalhe, String padrao) {
     if (detalhe is List) {
       for (final erro in detalhe) {

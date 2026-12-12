@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
+import '../../core/config/api_config.dart';
 import '../../core/repositories/cardapio_repository.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
@@ -35,6 +39,69 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
   Map<String, dynamic>? _cardapio;
   List<Loja> _lojas = [];
   bool _carregando = true;
+
+  Future<void> _escolherEvento() async {
+    try {
+      final eventos = await _repo.eventosParaCardapio(widget.organizacaoId);
+      if (!mounted) return;
+      final selecionado = await showDialog<int>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Vincular a um evento'),
+        content: SizedBox(width: 400, child: eventos.isEmpty
+          ? const Text('Nenhum evento disponível. Cadastre o término do evento para vinculá-lo.')
+          : ConstrainedBox(constraints: const BoxConstraints(maxHeight: 400), child: ListView(shrinkWrap: true, children: eventos.map((evento) => ListTile(
+              title: Text('${evento['nome']}'),
+              subtitle: Text('Início: ${evento['inicio']}'),
+              onTap: () => Navigator.pop(ctx, _id(evento['evento_id'])),
+            )).toList()))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar'))],
+      ));
+      if (selecionado == null || !mounted) return;
+      if (_publicado && _cardapio?['evento_id'] == null) {
+        final confirmar = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Vincular cardápio publicado?'),
+          content: const Text('Este cardápio deixará de aparecer como cardápio normal da loja e passará a ser acessado pelo evento e seu QR Code.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Vincular'))],
+        ));
+        if (confirmar != true || !mounted) return;
+      }
+      await _repo.vincularEvento(widget.cardapioId, selecionado);
+      await _carregar();
+      if (mounted) AppSnackBar.sucesso(context, 'Cardápio vinculado ao evento.');
+    } catch (e) {
+      if (mounted) AppSnackBar.erro(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _removerEvento() async {
+    final confirmar = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Remover vínculo com o evento?'),
+      content: const Text('O cardápio voltará a seguir as regras de publicação e programação da loja.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remover vínculo'))],
+    ));
+    if (confirmar != true || !mounted) return;
+    try {
+      await _repo.vincularEvento(widget.cardapioId, null);
+      await _carregar();
+      if (mounted) AppSnackBar.sucesso(context, 'Vínculo com o evento removido.');
+    } catch (e) {
+      if (mounted) AppSnackBar.erro(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  String get _linkEvento => '${ApiConfig.clubbarClientUrl}/?loja_id=${_cardapio!['evento_loja_id']}&evento_id=${_cardapio!['evento_id']}&cardapio=1';
+
+  Future<void> _imprimirQrEvento() async {
+    final pdf = pw.Document();
+    final url = _linkEvento;
+    final nome = '${_cardapio!['evento_nome']}';
+    pdf.addPage(pw.Page(build: (_) => pw.Center(child: pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      children: [pw.Text('Cardápio - $nome', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 24), pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: url, width: 220, height: 220),
+        pw.SizedBox(height: 18), pw.Text('Aponte a câmera para acessar o cardápio.')],
+    ))));
+    await Printing.layoutPdf(onLayout: (_) => pdf.save(), name: 'cardapio-evento.pdf');
+  }
 
   int _id(Object? value) => int.parse('$value');
 
@@ -527,7 +594,7 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _badgeTipo('${cardapio['tipocardapio']}'),
+                        _badgeTipo(cardapio['evento_id'] == null ? '${cardapio['tipocardapio']}' : 'EVENTO'),
                         Text(
                           'Publicados: ${cardapio['quantidade_produtos_publicados'] ?? '—'} • '
                           'No rascunho: ${cardapio['quantidade_produtos_rascunho'] ?? '—'} • '
@@ -552,6 +619,18 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(cardapio['evento_id'] == null
+              ? 'Sem evento vinculado'
+              : 'Evento: ${cardapio['evento_nome']} — disponível até o fim do evento.'),
+          Wrap(spacing: 8, children: [
+            TextButton.icon(onPressed: _escolherEvento, icon: const Icon(Icons.event), label: const Text('Vincular evento')),
+            if (cardapio['evento_id'] != null) ...[
+              TextButton(onPressed: _removerEvento, child: const Text('Remover vínculo')),
+              TextButton.icon(onPressed: _imprimirQrEvento, icon: const Icon(Icons.qr_code), label: const Text('Imprimir QR Code')),
+              TextButton.icon(onPressed: () async { await Clipboard.setData(ClipboardData(text: _linkEvento)); if (mounted) AppSnackBar.sucesso(context, 'Link copiado.'); }, icon: const Icon(Icons.link), label: const Text('Copiar link')),
+            ],
+          ]),
           const SizedBox(height: 10),
           Chip(
             avatar: Icon(
@@ -603,7 +682,7 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        principal ? 'Principal' : 'Especial',
+        tipo == 'EVENTO' ? 'Evento' : principal ? 'Principal' : 'Especial',
         style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.w700),
       ),
     );
@@ -612,7 +691,7 @@ class _CardapioGestaoEmpresaPageState extends State<CardapioGestaoEmpresaPage> {
   Widget _cardLoja(Loja loja) {
     final associacao = _associacao(loja);
     final associada = associacao != null;
-    final especial = _cardapio?['tipocardapio'] == 'ESPECIAL';
+    final especial = _cardapio?['tipocardapio'] == 'ESPECIAL' && _cardapio?['evento_id'] == null;
     final programacoes = associacao == null
         ? const <Map<String, dynamic>>[]
         : _programacoes(associacao);
