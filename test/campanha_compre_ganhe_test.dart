@@ -97,11 +97,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chaveiro'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Restringir dias de consumo'));
+      await tester.tap(find.text('Restringir dias de consumo'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Qui'));
+      await tester.tap(find.text('Qui'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       expect(enviado?['tipo'], 'COMPRE_GANHE');
       expect(enviado?['produto_id'], 1);
       expect(enviado?['produto_brinde_id'], 2);
+      expect(enviado?['consumo_dias'], [4]);
     }, () => client);
   });
 }

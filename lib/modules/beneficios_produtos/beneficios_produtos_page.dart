@@ -129,6 +129,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       return hora == null || minuto == null ? padrao : TimeOfDay(hour: hora, minute: minuto);
     }
     bool restringirConsumo = campanha?['consumo_inicio'] != null && campanha?['consumo_fim'] != null;
+    final diasSalvos = campanha?['consumo_dias'];
+    bool restringirDias = diasSalvos is List && diasSalvos.isNotEmpty;
+    final diasConsumo = diasSalvos is List
+        ? diasSalvos.map((d) => int.tryParse('$d')).whereType<int>().where((d) => d >= 1 && d <= 7).toSet()
+        : <int>{};
     TimeOfDay consumoInicio = lerHora(campanha?['consumo_inicio'], const TimeOfDay(hour: 17, minute: 0));
     TimeOfDay consumoFim = lerHora(campanha?['consumo_fim'], const TimeOfDay(hour: 20, minute: 0));
     String horaTexto(TimeOfDay hora) => '${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}';
@@ -417,7 +422,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Restringir horário de consumo'),
-                  subtitle: const Text('A compra continua disponível durante a campanha. A ficha só pode ser usada no horário informado, todos os dias.'),
+                  subtitle: const Text('A compra continua disponível durante a campanha. A ficha só pode ser usada no horário informado.'),
                   value: restringirConsumo,
                   onChanged: (valor) => atualizar(() => restringirConsumo = valor),
                 ),
@@ -438,6 +443,29 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       child: Text('Até ${horaTexto(consumoFim)}'),
                     )),
                   ]),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Restringir dias de consumo'),
+                  subtitle: const Text('Escolha os dias em que a ficha poderá ser utilizada.'),
+                  value: restringirDias,
+                  onChanged: (valor) => atualizar(() => restringirDias = valor),
+                ),
+                if (restringirDias)
+                  Wrap(
+                    spacing: 6,
+                    children: List.generate(7, (index) {
+                      final dia = index + 1;
+                      return FilterChip(
+                        label: Text(const ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][index]),
+                        selected: diasConsumo.contains(dia),
+                        onSelected: (selecionado) => atualizar(() {
+                          if (selecionado) { diasConsumo.add(dia); } else { diasConsumo.remove(dia); }
+                        }),
+                      );
+                    }),
+                  ),
+                if (restringirDias && restringirConsumo)
+                  const Text('Se o horário passar da meia-noite, o período pertence ao dia em que começou.', style: TextStyle(fontSize: 12)),
                 const SizedBox(height: 12),
                 Text(
                   tipo == 'COMPRE_GANHE'
@@ -462,6 +490,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
             ),
             ElevatedButton(
               onPressed: () {
+                if (restringirDias && diasConsumo.isEmpty) {
+                  AppSnackBar.erro(context, 'Selecione ao menos um dia da semana.');
+                  return;
+                }
                 if (restringirConsumo && consumoInicio == consumoFim) {
                   AppSnackBar.erro(context, 'Os horários de início e fim devem ser diferentes.');
                   return;
@@ -538,6 +570,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'validade_ticket_dias': diasValidade,
       'consumo_inicio': restringirConsumo ? horaTexto(consumoInicio) : null,
       'consumo_fim': restringirConsumo ? horaTexto(consumoFim) : null,
+      'consumo_dias': restringirDias ? (diasConsumo.toList()..sort()) : null,
       'limite_cliente_dia': 1,
       'qtitenspacote': tipo == 'PACOTE'
           ? int.tryParse(quantidadePacote.text.trim())
