@@ -122,6 +122,16 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         : HorarioBrasil.deTextoBrasil(campanha?['dthrfim']);
     bool possuiFim = fim != null;
     bool mostrarFimCardapio = campanha?['mostrar_fim_cardapio'] != false;
+    TimeOfDay lerHora(dynamic valor, TimeOfDay padrao) {
+      final partes = (valor?.toString() ?? '').split(':');
+      final hora = partes.isNotEmpty ? int.tryParse(partes[0]) : null;
+      final minuto = partes.length > 1 ? int.tryParse(partes[1]) : null;
+      return hora == null || minuto == null ? padrao : TimeOfDay(hour: hora, minute: minuto);
+    }
+    bool restringirConsumo = campanha?['consumo_inicio'] != null && campanha?['consumo_fim'] != null;
+    TimeOfDay consumoInicio = lerHora(campanha?['consumo_inicio'], const TimeOfDay(hour: 17, minute: 0));
+    TimeOfDay consumoFim = lerHora(campanha?['consumo_fim'], const TimeOfDay(hour: 20, minute: 0));
+    String horaTexto(TimeOfDay hora) => '${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}';
 
     String formatarDataHora(DateTime data) {
       String doisDigitos(int valor) => valor.toString().padLeft(2, '0');
@@ -404,6 +414,30 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     helperMaxLines: 2,
                   ),
                 ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Restringir horário de consumo'),
+                  subtitle: const Text('A compra continua disponível durante a campanha. A ficha só pode ser usada no horário informado, todos os dias.'),
+                  value: restringirConsumo,
+                  onChanged: (valor) => atualizar(() => restringirConsumo = valor),
+                ),
+                if (restringirConsumo)
+                  Row(children: [
+                    Expanded(child: TextButton(
+                      onPressed: () async {
+                        final hora = await showTimePicker(context: c, initialTime: consumoInicio);
+                        if (hora != null) atualizar(() => consumoInicio = hora);
+                      },
+                      child: Text('De ${horaTexto(consumoInicio)}'),
+                    )),
+                    Expanded(child: TextButton(
+                      onPressed: () async {
+                        final hora = await showTimePicker(context: c, initialTime: consumoFim);
+                        if (hora != null) atualizar(() => consumoFim = hora);
+                      },
+                      child: Text('Até ${horaTexto(consumoFim)}'),
+                    )),
+                  ]),
                 const SizedBox(height: 12),
                 Text(
                   tipo == 'COMPRE_GANHE'
@@ -428,6 +462,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
             ),
             ElevatedButton(
               onPressed: () {
+                if (restringirConsumo && consumoInicio == consumoFim) {
+                  AppSnackBar.erro(context, 'Os horários de início e fim devem ser diferentes.');
+                  return;
+                }
                 if (tipo == 'COMPRE_GANHE' && produtoBrindeId == null) {
                   AppSnackBar.erro(context, 'Selecione o produto do brinde.');
                   return;
@@ -498,6 +536,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'mostrar_fim_cardapio': mostrarFimCardapio,
       'qtlimite': int.tryParse(limite.text),
       'validade_ticket_dias': diasValidade,
+      'consumo_inicio': restringirConsumo ? horaTexto(consumoInicio) : null,
+      'consumo_fim': restringirConsumo ? horaTexto(consumoFim) : null,
       'limite_cliente_dia': 1,
       'qtitenspacote': tipo == 'PACOTE'
           ? int.tryParse(quantidadePacote.text.trim())
