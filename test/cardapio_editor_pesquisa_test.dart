@@ -50,6 +50,12 @@ void main() {
       expect(find.text('São Francisco'), findsOneWidget);
       expect(find.text('São João'), findsOneWidget);
       expect(find.text('Água'), findsNothing);
+      await tester.tap(find.byTooltip('Editar produto').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Alterar preço'), findsOneWidget);
+      expect(find.text('Desconto'), findsNothing);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       final grupos = salvo!['categorias'] as List;

@@ -102,22 +102,24 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     }
   }
 
-  Future<void> _editarGrupo([Map<String, dynamic>? grupo]) async {
+  Future<void> _editarGrupo([Map<String, dynamic>? grupo, Map<String, dynamic>? dadosIniciais]) async {
     if (_lojaId == null || _produtos.isEmpty) return;
-    final nome = TextEditingController(text: '${grupo?['nome'] ?? ''}');
+    final nome = TextEditingController(text: '${grupo?['nome'] ?? dadosIniciais?['nome'] ?? ''}');
     final selecionados = <int>{
       for (final i in (grupo?['itens'] as List? ?? const [])) int.parse('${i['produto_id']}')
     };
+    final possuiPrecosAnteriores = (grupo?['itens'] as List? ?? const [])
+        .any((item) => item['preco_promocional'] != null);
     final precos = <int, TextEditingController>{
       for (final p in _produtos) int.parse('${p['produto_id']}'): TextEditingController(
         text: (grupo?['itens'] as List? ?? const []).where((i) => '${i['produto_id']}' == '${p['produto_id']}').map((i) => '${i['preco_promocional'] ?? ''}').firstOrNull ?? '')
     };
-    var inicio = HorarioBrasil.deTextoBrasil(grupo?['inicio']) ?? HorarioBrasil.agora();
-    var fim = HorarioBrasil.deTextoBrasil(grupo?['fim']);
-    int? cardapio = int.tryParse('${grupo?['cardapio_id']}');
-    String? url = grupo?['urlimagem']?.toString();
-    XFile? imagem;
-    Uint8List? bytes;
+    var inicio = HorarioBrasil.deTextoBrasil(grupo?['inicio']) ?? (dadosIniciais?['inicio'] as DateTime?) ?? HorarioBrasil.agora();
+    var fim = HorarioBrasil.deTextoBrasil(grupo?['fim']) ?? (dadosIniciais?['fim'] as DateTime?);
+    int? cardapio = int.tryParse('${grupo?['cardapio_id'] ?? dadosIniciais?['cardapio_id']}');
+    String? url = (grupo?['urlimagem'] ?? dadosIniciais?['urlimagem'])?.toString();
+    XFile? imagem = dadosIniciais?['imagem'] as XFile?;
+    Uint8List? bytes = dadosIniciais?['imagem_bytes'] as Uint8List?;
     final ok = await showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, atualiza) {
       Future<void> data(bool primeira) async {
         final valor = primeira ? inicio : fim ?? inicio;
@@ -127,7 +129,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         if (hora == null) return;
         atualiza(() { final v = DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute); if (primeira) { inicio = v; } else { fim = v; } });
       }
-      return AlertDialog(title: Text(grupo == null ? 'Campanha de produtos' : 'Editar campanha de produtos'),
+      return AlertDialog(title: Text(grupo == null ? 'Destaque de produtos' : 'Editar campanha de produtos'),
         content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: nome, decoration: const InputDecoration(labelText: 'Nome da campanha')),
           DropdownButtonFormField<int?>(initialValue: cardapio, decoration: const InputDecoration(labelText: 'Cardápio'),
@@ -146,7 +148,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           TextButton(onPressed: () => data(true), child: Text('Início: ${inicio.day}/${inicio.month}/${inicio.year} ${inicio.hour.toString().padLeft(2,'0')}:${inicio.minute.toString().padLeft(2,'0')}')),
           Row(children: [Expanded(child: TextButton(onPressed: () => data(false), child: Text(fim == null ? 'Definir término (opcional)' : 'Término: ${fim!.day}/${fim!.month}/${fim!.year} ${fim!.hour.toString().padLeft(2,'0')}:${fim!.minute.toString().padLeft(2,'0')}'))),
             if (fim != null) IconButton(onPressed: () => atualiza(() => fim = null), icon: const Icon(Icons.clear))]),
-          const Text('Selecione os produtos e, se desejar, informe um preço promocional para cada um. Sem preço informado, vale o preço do cardápio.'),
+          Text(possuiPrecosAnteriores
+              ? 'Esta campanha já possui preços próprios. Você pode preservá-los ou deixá-los em branco para usar o preço do cardápio.'
+              : 'Selecione um ou mais produtos. A campanha usa o preço do cardápio.'),
           OutlinedButton.icon(icon: const Icon(Icons.playlist_add), label: const Text('Selecionar produtos de uma categoria'), onPressed: () async {
             final disponiveis = _cardapios.where((m) => (m['versoes'] as List? ?? const []).any((v) => v['statusversao'] == 'PUBLICADA')).toList();
             if (disponiveis.isEmpty) { if (mounted) AppSnackBar.aviso(context, 'Não há cardápios publicados para selecionar.'); return; }
@@ -172,7 +176,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           for (final produto in _produtos) CheckboxListTile(dense: true, title: Text('${produto['nmproduto']}'),
             value: selecionados.contains(int.parse('${produto['produto_id']}')), onChanged: (v) => atualiza(() {
               final id = int.parse('${produto['produto_id']}'); if (v == true) { selecionados.add(id); } else { selecionados.remove(id); }
-            }), subtitle: selecionados.contains(int.parse('${produto['produto_id']}'))
+            }), subtitle: possuiPrecosAnteriores && selecionados.contains(int.parse('${produto['produto_id']}'))
               ? TextField(controller: precos[int.parse('${produto['produto_id']}')], keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'Preço promocional (opcional)', hintText: 'Vazio: preço do cardápio'))
               : null),
@@ -228,6 +232,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     XFile? imagem;
     Uint8List? imagemBytes;
     var urlImagem = campanha?['urlimagem']?.toString();
+    var selecionouDestaque = false;
     String tipo = '${campanha?['tipo'] ?? 'CORTESIA'}';
     int produtoId =
         int.tryParse('${campanha?['produto_id']}') ??
@@ -251,6 +256,9 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     );
     final percentualDesconto = TextEditingController(
       text: campanha?['percentual_desconto']?.toString() ?? '',
+    );
+    final valorDesconto = TextEditingController(
+      text: campanha?['valor_desconto']?.toString() ?? '',
     );
     DateTime inicio = HorarioBrasil.deTextoBrasil(campanha?['dthrinicio']) ??
         HorarioBrasil.agora();
@@ -322,29 +330,44 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   child: const Text('Remover imagem')),
                 DropdownButtonFormField(
                   initialValue: tipo,
-                  items: const [
-                    DropdownMenuItem(
+                  items: [
+                    if (campanha == null) const DropdownMenuItem(
+                      value: 'DESTAQUE',
+                      child: Text('Destaque de produtos (preço do cardápio)'),
+                    ),
+                    const DropdownMenuItem(
                       value: 'CORTESIA',
                       child: Text('Cortesia'),
                     ),
-                    DropdownMenuItem(
+                    const DropdownMenuItem(
                       value: 'ROLETA',
                       child: Text('Gire a roleta'),
                     ),
-                    DropdownMenuItem(
+                    const DropdownMenuItem(
                       value: 'PERCENTUAL',
                       child: Text('Promoção por percentual'),
                     ),
-                    DropdownMenuItem(
+                    const DropdownMenuItem(
+                      value: 'VALOR',
+                      child: Text('Promoção por valor'),
+                    ),
+                    const DropdownMenuItem(
                       value: 'PACOTE',
                       child: Text('Promoção por quantidade'),
                     ),
-                    DropdownMenuItem(
+                    const DropdownMenuItem(
                       value: 'COMPRE_GANHE',
                       child: Text('Compre e ganhe'),
                     ),
                   ],
-                  onChanged: (v) => atualizar(() => tipo = v!),
+                  onChanged: (v) {
+                    if (v == 'DESTAQUE') {
+                      selecionouDestaque = true;
+                      Navigator.pop(c, false);
+                    } else {
+                      atualizar(() => tipo = v!);
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
                 Semantics(
@@ -569,6 +592,14 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     ),
                   ),
                 ],
+                if (tipo == 'VALOR') ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: valorDesconto,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Valor do desconto', prefixText: 'R\$ ', hintText: 'Ex.: 5,00'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: limite,
@@ -654,7 +685,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       ? 'Ao comprar o produto da campanha, o cliente recebe uma unidade do brinde. O conjunto permanece vinculado no carrinho.'
                       : tipo == 'PACOTE'
                       ? 'O cliente verá o produto normal no cardápio e, abaixo dele, a oferta do pacote. A compra gera uma ficha individual para cada unidade.'
-                      : tipo == 'PERCENTUAL'
+                      : tipo == 'PERCENTUAL' || tipo == 'VALOR'
                       ? 'O desconto será aplicado automaticamente ao produto no cardápio e no carrinho, sem sorteio ou etapas extras.'
                       : tipo == 'ROLETA'
                       ? 'No cardápio, o cliente gira a roleta do produto e confirma antes de adicionar uma unidade com o desconto sorteado de 0%, 10% ou 20%.'
@@ -692,6 +723,12 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         ),
       ),
     );
+    if (selecionouDestaque && mounted) {
+      await _editarGrupo(null, {'nome': nome.text, 'cardapio_id': cardapioId,
+        'inicio': inicio, 'fim': possuiFim ? fim : null, 'urlimagem': urlImagem,
+        'imagem': imagem, 'imagem_bytes': imagemBytes});
+      return;
+    }
     if (ok != true) return;
     if (possuiFim && (fim == null || !fim!.isAfter(inicio))) {
       if (mounted) {
@@ -728,6 +765,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       }
       return;
     }
+    final valor = double.tryParse(valorDesconto.text.trim().replaceAll(',', '.'));
+    if (tipo == 'VALOR' && (valor == null || !valor.isFinite || valor <= 0)) {
+      if (mounted) AppSnackBar.erro(context, 'Informe um valor de desconto maior que zero.');
+      return;
+    }
     if (imagem != null && imagemBytes != null) {
       try {
         final token = await StorageService.getToken();
@@ -756,6 +798,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                 ? 'Roleta promocional'
                 : tipo == 'PERCENTUAL'
                 ? 'Promoção percentual'
+                : tipo == 'VALOR'
+                ? 'Promoção por valor'
                 : tipo == 'PACOTE'
                 ? 'Promoção por quantidade'
                 : 'Cortesia de produto')
@@ -778,6 +822,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
           ? double.tryParse(valorPacote.text.trim().replaceAll(',', '.'))
           : null,
       'percentual_desconto': tipo == 'PERCENTUAL' ? percentual : null,
+      'valor_desconto': tipo == 'VALOR' ? valor : null,
       'situacao': campanha?['situacao'] ?? 'ATIVA',
     };
     final r = campanha == null
@@ -909,10 +954,6 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                       'Planeje campanhas sem alterar ou republicar o cardápio.',
                   trailing: FilledButton.icon(onPressed: _nova, icon: const Icon(Icons.add_rounded), label: const Text('Nova campanha')),
                 ),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                    onPressed: _editarGrupo, icon: const Icon(Icons.library_add_outlined),
-                    label: const Text('Campanha com vários produtos')))),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1020,8 +1061,11 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     ),
                     child: Card(
                       child: ListTile(
-                        leading: Icon(
-                          x['tipo'] == 'PERCENTUAL'
+                        leading: (x['urlimagem']?.toString().isNotEmpty ?? false)
+                          ? Image.network(ApiConfig.buildUrl('${x['urlimagem']}'), width: 60, height: 60, fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_outlined))
+                          : Icon(
+                          x['tipo'] == 'VALOR' ? Icons.sell_outlined : x['tipo'] == 'PERCENTUAL'
                               ? Icons.percent_rounded
                               : x['tipo'] == 'ROLETA'
                               ? Icons.casino_outlined
@@ -1051,6 +1095,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                         subtitle: Text(
                           'Produto: ${x['nmproduto'] ?? 'Produto'}\n${x['tipo'] == 'PERCENTUAL'
                               ? 'Promoção: ${x['percentual_desconto']}% OFF'
+                              : x['tipo'] == 'VALOR'
+                              ? 'Desconto: R\$ ${x['valor_desconto']}'
                               : x['tipo'] == 'ROLETA'
                               ? 'Roleta: 0%, 10% ou 20% de desconto'
                               : x['tipo'] == 'PACOTE'
