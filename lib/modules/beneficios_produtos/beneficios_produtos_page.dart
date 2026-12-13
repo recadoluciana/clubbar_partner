@@ -267,6 +267,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
         : HorarioBrasil.deTextoBrasil(campanha?['dthrfim']);
     bool possuiFim = fim != null;
     bool mostrarFimCardapio = campanha?['mostrar_fim_cardapio'] != false;
+    bool permitirNovoAposRetirada = campanha?['permitir_novo_apos_retirada'] == true;
     TimeOfDay lerHora(dynamic valor, TimeOfDay padrao) {
       final partes = (valor?.toString() ?? '').split(':');
       final hora = partes.isNotEmpty ? int.tryParse(partes[0]) : null;
@@ -624,6 +625,14 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     helperMaxLines: 2,
                   ),
                 ),
+                if (tipo == 'CORTESIA')
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Permitir novo resgate após a retirada'),
+                    subtitle: const Text('O cliente pode resgatar novamente somente depois de retirar a cortesia anterior.'),
+                    value: permitirNovoAposRetirada,
+                    onChanged: (valor) => atualizar(() => permitirNovoAposRetirada = valor),
+                  ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Restringir horário de consumo'),
@@ -815,6 +824,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
       'consumo_dias': restringirDias ? (diasConsumo.toList()..sort()) : null,
       'exibir_apenas_dias_consumo': restringirDias && exibirApenasDias,
       'limite_cliente_dia': 1,
+      'permitir_novo_apos_retirada': tipo == 'CORTESIA' && permitirNovoAposRetirada,
       'qtitenspacote': tipo == 'PACOTE'
           ? int.tryParse(quantidadePacote.text.trim())
           : null,
