@@ -77,6 +77,11 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('Balde de cerveja'), findsOneWidget);
+    await tester.tap(find.text('Incluir produto'));
+    await tester.pumpAndSettle();
     final busca = find.widgetWithText(TextField, 'Pesquisar produto');
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
     await tester.pumpAndSettle();
@@ -159,10 +164,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cortesia').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Destaque de produtos (preço do cardápio)').last);
+      await tester.tap(find.text('Produtos em promoção (preço do cardápio)').last);
       await tester.pumpAndSettle();
       expect(find.text('Selecionar imagem da campanha'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Nome da campanha'), 'Mini porções');
+      expect(find.text('Nenhum produto incluído. Toque em Incluir produto.'), findsOneWidget);
+      await tester.tap(find.text('Incluir produto'));
+      await tester.pumpAndSettle();
       final busca = find.widgetWithText(TextField, 'Pesquisar produto');
       expect(
         tester.getTopLeft(busca).dx,
