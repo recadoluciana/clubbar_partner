@@ -34,6 +34,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
   final _focoBusca = FocusNode();
   final _topoBusca = GlobalKey();
   final _nome = TextEditingController();
+  final _validade = TextEditingController();
   final _selecionados = <int>{};
   final _precos = <int, String>{};
   late final bool _temPrecosProprios;
@@ -52,6 +53,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
     super.initState();
     final dados = widget.inicial;
     _nome.text = '${dados['nome'] ?? ''}';
+    _validade.text = '${dados['validade_ticket_dias'] ?? ''}';
     _inicio = HorarioBrasil.deTextoBrasil(dados['inicio']) ?? HorarioBrasil.agora();
     _fim = HorarioBrasil.deTextoBrasil(dados['fim']);
     _cardapio = int.tryParse('${dados['cardapio_id']}');
@@ -71,6 +73,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
   @override
   void dispose() {
     _nome.dispose();
+    _validade.dispose();
     _busca.dispose();
     _focoBusca.dispose();
     super.dispose();
@@ -86,6 +89,11 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
   }
 
   void _salvar() {
+    final textoValidade = _validade.text.trim();
+    final diasValidade = int.tryParse(textoValidade);
+    if (textoValidade.isNotEmpty && (diasValidade == null || diasValidade < 1 || diasValidade > 36500)) {
+      return _avisar('Informe uma validade entre 1 e 36500 dias.');
+    }
     if (_nome.text.trim().length < 2) {
       return _avisar('Informe o nome da campanha.');
     }
@@ -117,6 +125,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
         'urlimagem': _url,
         'inicio': _inicio.toIso8601String(),
         'fim': _fim?.toIso8601String(),
+        'validade_ticket_dias': diasValidade,
         'situacao': widget.inicial['situacao'] ?? 'ATIVA',
         'itens': itens,
       },
@@ -261,6 +270,15 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
           ),
           _campoData(true),
           _campoData(false),
+          TextField(
+            controller: _validade,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Validade do QR Code (dias)',
+              helperText: 'Em branco, usa a validade do estabelecimento.',
+              helperMaxLines: 2,
+            ),
+          ),
           if (temImagem)
             _bytes != null
                 ? Image.memory(_bytes!, height: 90)
