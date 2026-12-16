@@ -945,7 +945,10 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos • ${grupo['situacao'] == 'ATIVA' ? 'Ativa' : 'Inativa'}'),
                   trailing: Wrap(children: [
                     IconButton(tooltip: grupo['situacao'] == 'ATIVA' ? 'Inativar campanha' : 'Ativar campanha',
-                      icon: Icon(grupo['situacao'] == 'ATIVA' ? Icons.toggle_on : Icons.toggle_off),
+                      icon: Icon(
+                        grupo['situacao'] == 'ATIVA' ? Icons.toggle_on : Icons.toggle_off_outlined,
+                        color: grupo['situacao'] == 'ATIVA' ? Colors.green : Colors.red,
+                      ),
                       onPressed: () async {
                         final r = await ApiService.patch('/beneficios-produtos/grupos/${grupo['grupo_id']}/situacao',
                           body: {'situacao': grupo['situacao'] == 'ATIVA' ? 'INATIVA' : 'ATIVA'});
