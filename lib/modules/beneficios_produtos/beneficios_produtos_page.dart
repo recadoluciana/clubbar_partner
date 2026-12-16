@@ -24,15 +24,25 @@ class BeneficiosProdutosPage extends StatefulWidget {
   State<BeneficiosProdutosPage> createState() => _BeneficiosProdutosPageState();
 }
 
-enum _FiltroCampanhas { ativas, inativas, todas }
+enum _FiltroCampanhas { ativas, inativas, agendadas, encerradas, todas }
+
+enum SituacaoCampanhaExibida { ativa, inativa, agendada, encerrada }
+
+SituacaoCampanhaExibida situacaoCampanhaExibida(
+    Map<String, dynamic> campanha, DateTime agora) {
+  final situacao = '${campanha['situacao'] ?? ''}'.trim().toUpperCase();
+  if (situacao.isNotEmpty && situacao != 'ATIVA') {
+    return SituacaoCampanhaExibida.inativa;
+  }
+  final inicio = HorarioBrasil.deTextoBrasil(campanha['dthrinicio'] ?? campanha['inicio']);
+  final fim = HorarioBrasil.deTextoBrasil(campanha['dthrfim'] ?? campanha['fim']);
+  if (fim != null && agora.isAfter(fim)) return SituacaoCampanhaExibida.encerrada;
+  if (inicio != null && agora.isBefore(inicio)) return SituacaoCampanhaExibida.agendada;
+  return SituacaoCampanhaExibida.ativa;
+}
 
 bool campanhaAtivaNoHorario(Map<String, dynamic> campanha, DateTime agora) {
-  final situacao = '${campanha['situacao'] ?? ''}'.trim().toUpperCase();
-  final inicio = HorarioBrasil.deTextoBrasil(campanha['dthrinicio']);
-  final fim = HorarioBrasil.deTextoBrasil(campanha['dthrfim']);
-  return (situacao.isEmpty || situacao == 'ATIVA') &&
-      (inicio == null || !agora.isBefore(inicio)) &&
-      (fim == null || !agora.isAfter(fim));
+  return situacaoCampanhaExibida(campanha, agora) == SituacaoCampanhaExibida.ativa;
 }
 
 class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
@@ -49,13 +59,36 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
   Timer? _relogio;
   final Set<int> _alterandoSituacao = {};
 
-  bool _campanhaEstaAtivaAgora(Map<String, dynamic> campanha) =>
-      campanhaAtivaNoHorario(campanha, HorarioBrasil.agora());
+  SituacaoCampanhaExibida _situacaoExibida(Map<String, dynamic> campanha) =>
+      situacaoCampanhaExibida(campanha, HorarioBrasil.agora());
+
+  bool _correspondeFiltro(Map<String, dynamic> campanha) {
+    final situacao = _situacaoExibida(campanha);
+    return switch (_filtro) {
+      _FiltroCampanhas.ativas => situacao == SituacaoCampanhaExibida.ativa,
+      _FiltroCampanhas.inativas => situacao == SituacaoCampanhaExibida.inativa,
+      _FiltroCampanhas.agendadas => situacao == SituacaoCampanhaExibida.agendada,
+      _FiltroCampanhas.encerradas => situacao == SituacaoCampanhaExibida.encerrada,
+      _FiltroCampanhas.todas => true,
+    };
+  }
+
+  String _rotuloSituacao(Map<String, dynamic> campanha) => switch (_situacaoExibida(campanha)) {
+    SituacaoCampanhaExibida.ativa => 'Ativa',
+    SituacaoCampanhaExibida.inativa => 'Inativa',
+    SituacaoCampanhaExibida.agendada => 'Agendada',
+    SituacaoCampanhaExibida.encerrada => 'Encerrada',
+  };
+
+  Color _corSituacao(Map<String, dynamic> campanha) => switch (_situacaoExibida(campanha)) {
+    SituacaoCampanhaExibida.ativa => const Color(0xFF18833D),
+    SituacaoCampanhaExibida.inativa => const Color(0xFFC62828),
+    SituacaoCampanhaExibida.agendada => const Color(0xFF9A6200),
+    SituacaoCampanhaExibida.encerrada => const Color(0xFF616161),
+  };
 
   List<Map<String, dynamic>> get _campanhasExibidas => _campanhas.where((campanha) {
-    if (_filtro == _FiltroCampanhas.todas) return true;
-    final ativa = _campanhaEstaAtivaAgora(campanha);
-    return _filtro == _FiltroCampanhas.ativas ? ativa : !ativa;
+    return _correspondeFiltro(campanha);
   }).toList();
 
   @override
@@ -917,6 +950,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                         items: const [
                           DropdownMenuItem(value: _FiltroCampanhas.ativas, child: Text('Ativas')),
                           DropdownMenuItem(value: _FiltroCampanhas.inativas, child: Text('Inativas')),
+                          DropdownMenuItem(value: _FiltroCampanhas.agendadas, child: Text('Agendadas')),
+                          DropdownMenuItem(value: _FiltroCampanhas.encerradas, child: Text('Encerradas')),
                           DropdownMenuItem(value: _FiltroCampanhas.todas, child: Text('Todas')),
                         ],
                         onChanged: (valor) {
@@ -934,15 +969,12 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final grupo in _grupos.where((g) {
-                  final ativa = '${g['situacao']}' == 'ATIVA';
-                  return _filtro == _FiltroCampanhas.todas || (_filtro == _FiltroCampanhas.ativas ? ativa : !ativa);
-                })) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Card(child: ListTile(
+                for (final grupo in _grupos.where(_correspondeFiltro)) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Card(child: ListTile(
                   leading: (grupo['urlimagem']?.toString().isNotEmpty ?? false)
                     ? Image.network(ApiConfig.buildUrl('${grupo['urlimagem']}'), width: 60, height: 60, fit: BoxFit.cover)
                     : const Icon(Icons.collections_outlined),
                   title: Text('${grupo['nome']}'),
-                  subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos • ${grupo['situacao'] == 'ATIVA' ? 'Ativa' : 'Inativa'}'),
+                  subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos • ${_rotuloSituacao(grupo)}'),
                   trailing: Wrap(children: [
                     IconButton(tooltip: grupo['situacao'] == 'ATIVA' ? 'Inativar campanha' : 'Ativar campanha',
                       icon: Icon(
@@ -958,10 +990,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                     IconButton(tooltip: 'Editar campanha de produtos', icon: const Icon(Icons.edit_outlined), onPressed: () => _editarGrupo(grupo)),
                   ]),
                 ))),
-                if (_campanhasExibidas.isEmpty && !_grupos.any((g) {
-                  final ativa = '${g['situacao']}' == 'ATIVA';
-                  return _filtro == _FiltroCampanhas.todas || (_filtro == _FiltroCampanhas.ativas ? ativa : !ativa);
-                }))
+                if (_campanhasExibidas.isEmpty && !_grupos.any(_correspondeFiltro))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Card(
@@ -971,6 +1000,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                           switch (_filtro) {
                             _FiltroCampanhas.ativas => 'Não há campanhas ativas neste momento.',
                             _FiltroCampanhas.inativas => 'Não há campanhas inativas neste momento.',
+                            _FiltroCampanhas.agendadas => 'Não há campanhas agendadas neste momento.',
+                            _FiltroCampanhas.encerradas => 'Não há campanhas encerradas neste momento.',
                             _FiltroCampanhas.todas => 'Não há campanhas cadastradas para este estabelecimento.',
                           },
                           textAlign: TextAlign.center,
@@ -1007,12 +1038,12 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: _campanhaEstaAtivaAgora(x) ? const Color(0xFFE4F4E8) : const Color(0xFFFDE8E8),
+                                color: _corSituacao(x).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                _campanhaEstaAtivaAgora(x) ? 'Ativa' : 'Inativa',
-                                style: TextStyle(color: _campanhaEstaAtivaAgora(x) ? const Color(0xFF18833D) : const Color(0xFFC62828), fontSize: 12, fontWeight: FontWeight.bold),
+                                _rotuloSituacao(x),
+                                style: TextStyle(color: _corSituacao(x), fontSize: 12, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
