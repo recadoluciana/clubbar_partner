@@ -45,6 +45,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
   Uint8List? _bytes;
   String? _aviso;
   bool _carregandoCategoria = false;
+  bool _incluindoProdutos = false;
 
   @override
   void initState() {
@@ -101,6 +102,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
       if (texto.isNotEmpty && (valor == null || !valor.isFinite || valor <= 0)) {
         final produto = widget.produtos.firstWhere((p) => '${p['produto_id']}' == '$id');
         _busca.text = '${produto['nmproduto']}';
+        _incluindoProdutos = true;
         _mostrarResultados();
         return _avisar('Informe um preço válido para ${produto['nmproduto']}.');
       }
@@ -346,7 +348,11 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
 
   Widget _produtos(bool compacto) {
     final busca = normalizarTextoBusca(_busca.text);
-    final produtos = busca.isEmpty
+    final produtos = !_incluindoProdutos
+        ? widget.produtos
+              .where((p) => _selecionados.contains(int.tryParse('${p['produto_id']}')))
+              .toList()
+        : busca.isEmpty
         ? widget.produtos
         : widget.produtos
               .where(
@@ -375,7 +381,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
                   spacing: 8,
                   children: [
                     Text(
-                      'Produtos',
+                      _incluindoProdutos ? 'Incluir produtos' : 'Produtos da campanha',
                       style: Theme.of(
                         context,
                       ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -384,6 +390,14 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
                       onPressed: _carregandoCategoria ? null : _categoria,
                       icon: const Icon(Icons.playlist_add_rounded),
                       label: const Text('Selecionar categoria'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        _incluindoProdutos = !_incluindoProdutos;
+                        _busca.clear();
+                      }),
+                      icon: Icon(_incluindoProdutos ? Icons.check : Icons.add_circle_outline),
+                      label: Text(_incluindoProdutos ? 'Concluir seleção' : 'Incluir produto'),
                     ),
                   ],
                 ),
@@ -399,46 +413,52 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
             ),
           ),
         ),
-        PinnedHeaderSliver(
-          child: ColoredBox(
-            key: _topoBusca,
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: TextField(
-                controller: _busca,
-                focusNode: _focoBusca,
-                textInputAction: TextInputAction.search,
-                scrollPadding: const EdgeInsets.only(bottom: 160),
-                onTap: compacto ? _mostrarResultados : null,
-                onChanged: (_) {
-                  setState(() {});
-                  _mostrarResultados();
-                },
-                decoration: InputDecoration(
-                  labelText: 'Pesquisar produto',
-                  hintText: 'Nome ou código',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _busca.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Limpar pesquisa',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () {
-                            setState(_busca.clear);
-                            _mostrarResultados();
-                          },
-                        ),
+        if (_incluindoProdutos)
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              key: _topoBusca,
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                child: TextField(
+                  controller: _busca,
+                  focusNode: _focoBusca,
+                  textInputAction: TextInputAction.search,
+                  scrollPadding: const EdgeInsets.only(bottom: 160),
+                  onTap: compacto ? _mostrarResultados : null,
+                  onChanged: (_) {
+                    setState(() {});
+                    _mostrarResultados();
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Pesquisar produto',
+                    hintText: 'Nome ou código',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _busca.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Limpar pesquisa',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              setState(_busca.clear);
+                              _mostrarResultados();
+                            },
+                          ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         if (produtos.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('Nenhum produto encontrado.', textAlign: TextAlign.center),
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                _incluindoProdutos
+                    ? 'Nenhum produto encontrado.'
+                    : 'Nenhum produto incluído. Toque em Incluir produto.',
+                textAlign: TextAlign.center,
+              ),
             ),
           )
         else
@@ -474,7 +494,7 @@ class _DestaqueProdutosDialogState extends State<DestaqueProdutosDialog> {
                   Expanded(
                     child: Text(
                       widget.inicial['grupo_id'] == null
-                          ? 'Destaque de produtos'
+                          ? 'Produtos em promoção'
                           : 'Editar campanha de produtos',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontSize: pequeno ? 18 : 21,

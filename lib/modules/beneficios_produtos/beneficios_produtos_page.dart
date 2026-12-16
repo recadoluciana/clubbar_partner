@@ -246,7 +246,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   items: [
                     if (campanha == null) const DropdownMenuItem(
                       value: 'DESTAQUE',
-                      child: Text('Destaque de produtos (preço do cardápio)'),
+                      child: Text('Produtos em promoção (preço do cardápio)'),
                     ),
                     const DropdownMenuItem(
                       value: 'CORTESIA',
