@@ -205,6 +205,10 @@ class _AcompanhamentoCampanhasPageState
                   onRefresh: () => _carregar(),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      final loja = _lojas.firstWhere((l) => l.lojaId == _lojaId);
+                      final validadePadraoDias = loja.idvalidadeprod == 'S'
+                          ? loja.nrdiavalidade
+                          : null;
                       final ativas = _campanhasAtivas;
                       final termo = normalizarTextoBusca(_pesquisa);
                       final filtradas = ativas
@@ -352,6 +356,7 @@ class _AcompanhamentoCampanhasPageState
                                       width: largura,
                                       child: CampanhaGerencialCard(
                                         campanha: campanha,
+                                        validadePadraoDias: validadePadraoDias,
                                       ),
                                     ),
                                   )
@@ -421,9 +426,22 @@ class _ResumoCampanha extends StatelessWidget {
 }
 
 class CampanhaGerencialCard extends StatelessWidget {
-  const CampanhaGerencialCard({super.key, required this.campanha});
+  const CampanhaGerencialCard({
+    super.key,
+    required this.campanha,
+    this.validadePadraoDias,
+  });
 
   final Map<String, dynamic> campanha;
+  final int? validadePadraoDias;
+
+  String get _validadeFichas {
+    final prazo = int.tryParse('${campanha['validade_ticket_dias']}') ?? 0;
+    final dias = prazo > 0 ? prazo : validadePadraoDias;
+    if (dias == null || dias <= 0) return 'Fichas sem prazo de validade';
+    final origem = prazo > 0 ? '' : ' (padrão do estabelecimento)';
+    return 'Validade das fichas: $dias ${dias == 1 ? 'dia' : 'dias'}$origem';
+  }
 
   String _data(Object? valor, String vazio) {
     final data = HorarioBrasil.deTextoBrasil(valor);
@@ -576,6 +594,20 @@ class CampanhaGerencialCard extends StatelessWidget {
                   'Início: ${_data(campanha['dthrinicio'], 'Não informado')}',
                 ),
                 Text('Fim: ${_data(campanha['dthrfim'], 'Sem data final')}'),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.schedule_rounded, size: 18, color: cor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _validadeFichas,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
