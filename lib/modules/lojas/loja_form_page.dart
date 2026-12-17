@@ -47,6 +47,7 @@ class _LojaFormPageState extends State<LojaFormPage> {
   final TextEditingController _cepController = TextEditingController();
   final TextEditingController _numeroEnderecoController =
       TextEditingController();
+  final TextEditingController _complementoController = TextEditingController();
   final TextEditingController _instagramController = TextEditingController();
   final TextEditingController _capacidadeController = TextEditingController();
   final TextEditingController _percentualCashbackController =
@@ -180,6 +181,7 @@ class _LojaFormPageState extends State<LojaFormPage> {
       _enderecoController.text = widget.loja!.endloja ?? '';
       _cepController.text = widget.loja!.nrceploja;
       _numeroEnderecoController.text = widget.loja!.nrendeloja;
+      _complementoController.text = widget.loja!.complementoloja;
       _ultimoCepConsultado = Validators.somenteNumeros(widget.loja!.nrceploja);
       _instagramController.text = widget.loja!.dsinstaloja ?? '';
       _idValidadeProd = widget.loja!.idvalidadeprod;
@@ -279,6 +281,7 @@ class _LojaFormPageState extends State<LojaFormPage> {
     _enderecoController.dispose();
     _cepController.dispose();
     _numeroEnderecoController.dispose();
+    _complementoController.dispose();
     _instagramController.dispose();
     _capacidadeController.dispose();
     _percentualCashbackController.dispose();
@@ -402,6 +405,7 @@ class _LojaFormPageState extends State<LojaFormPage> {
           endereco: _enderecoController.text.trim(),
           cep: Validators.somenteNumeros(_cepController.text),
           numeroEndereco: _numeroEnderecoController.text.trim(),
+          complemento: _complementoController.text.trim(),
           instagram: _instagramController.text.trim(),
           aberto24x7: widget.loja!.aberto24x7,
           idvalidadeprod: _idValidadeProd,
@@ -892,6 +896,17 @@ class _LojaFormPageState extends State<LojaFormPage> {
                                     return null;
                                   },
                                 ),
+                                if (editando) ...[
+                                  const SizedBox(height: 14),
+                                  TextFormField(
+                                    controller: _complementoController,
+                                    maxLength: 120,
+                                    decoration: _decoracaoCampo(
+                                      label: 'Complemento',
+                                      icone: Icons.edit_location_alt_outlined,
+                                    ).copyWith(counterText: ''),
+                                  ),
+                                ],
                                 const SizedBox(height: 14),
                                 TextFormField(
                                   controller: _bairroController,

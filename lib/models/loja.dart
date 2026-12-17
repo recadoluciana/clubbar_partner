@@ -28,6 +28,7 @@ class Loja {
   final String? endloja;
   final String nrceploja;
   final String nrendeloja;
+  final String complementoloja;
   final String? dsinstaloja;
 
   final double vrtaxaprod;
@@ -66,6 +67,7 @@ class Loja {
     this.endloja,
     this.nrceploja = '',
     this.nrendeloja = '',
+    this.complementoloja = '',
     this.dsinstaloja,
     this.vrtaxaprod = 5.0,
     this.vrtaxaing = 5.0,
@@ -105,6 +107,7 @@ class Loja {
       endloja: json['endloja']?.toString(),
       nrceploja: json['nrceploja']?.toString() ?? '',
       nrendeloja: json['nrendeloja']?.toString() ?? '',
+      complementoloja: json['complementoloja']?.toString() ?? '',
       dsinstaloja: json['dsinstaloja']?.toString(),
       vrtaxaprod: (json['vrtaxaprod'] ?? 5).toDouble(),
       vrtaxaing: (json['vrtaxaing'] ?? 5).toDouble(),
@@ -153,6 +156,7 @@ class Loja {
       'endloja': endloja,
       'nrceploja': nrceploja,
       'nrendeloja': nrendeloja,
+      'complementoloja': complementoloja,
       'dsinstaloja': dsinstaloja,
       'vrtaxaprod': vrtaxaprod,
       'vrtaxaing': vrtaxaing,
@@ -199,6 +203,7 @@ class Loja {
     String? endloja,
     String? nrceploja,
     String? nrendeloja,
+    String? complementoloja,
     String? dsinstaloja,
     double? vrtaxaprod,
     double? vrtaxaing,
@@ -236,6 +241,7 @@ class Loja {
       endloja: endloja ?? this.endloja,
       nrceploja: nrceploja ?? this.nrceploja,
       nrendeloja: nrendeloja ?? this.nrendeloja,
+      complementoloja: complementoloja ?? this.complementoloja,
       dsinstaloja: dsinstaloja ?? this.dsinstaloja,
       vrtaxaprod: vrtaxaprod ?? this.vrtaxaprod,
       vrtaxaing: vrtaxaing ?? this.vrtaxaing,
@@ -289,6 +295,7 @@ class Loja {
             other.endloja == endloja &&
             other.nrceploja == nrceploja &&
             other.nrendeloja == nrendeloja &&
+            other.complementoloja == complementoloja &&
             other.dsinstaloja == dsinstaloja &&
             other.vrtaxaprod == vrtaxaprod &&
             other.vrtaxaing == vrtaxaing &&
@@ -322,6 +329,7 @@ class Loja {
     endloja,
     nrceploja,
     nrendeloja,
+    complementoloja,
     dsinstaloja,
     vrtaxaprod,
     vrtaxaing,
