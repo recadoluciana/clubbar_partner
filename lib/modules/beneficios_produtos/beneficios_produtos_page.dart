@@ -87,6 +87,26 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
     SituacaoCampanhaExibida.encerrada => const Color(0xFF616161),
   };
 
+  Widget _tituloCampanha(String nome, Map<String, dynamic> campanha) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      Text(nome),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: _corSituacao(campanha).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          _rotuloSituacao(campanha),
+          style: TextStyle(color: _corSituacao(campanha), fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+      ),
+    ],
+  );
+
   List<Map<String, dynamic>> get _campanhasExibidas => _campanhas.where((campanha) {
     return _correspondeFiltro(campanha);
   }).toList();
@@ -973,8 +993,8 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                   leading: (grupo['urlimagem']?.toString().isNotEmpty ?? false)
                     ? Image.network(ApiConfig.buildUrl('${grupo['urlimagem']}'), width: 60, height: 60, fit: BoxFit.cover)
                     : const Icon(Icons.collections_outlined),
-                  title: Text('${grupo['nome']}'),
-                  subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos • ${_rotuloSituacao(grupo)}'),
+                  title: _tituloCampanha('${grupo['nome']}', grupo),
+                  subtitle: Text('${(grupo['itens'] as List? ?? const []).length} produtos'),
                   trailing: Wrap(children: [
                     IconButton(tooltip: grupo['situacao'] == 'ATIVA' ? 'Inativar campanha' : 'Ativar campanha',
                       icon: Icon(
@@ -1029,25 +1049,7 @@ class _BeneficiosProdutosPageState extends State<BeneficiosProdutosPage> {
                               ? Icons.local_offer_outlined
                               : Icons.redeem_outlined,
                         ),
-                        title: Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Text('${x['nmcampanha']}'),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: _corSituacao(x).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                _rotuloSituacao(x),
-                                style: TextStyle(color: _corSituacao(x), fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ],
-                        ),
+                        title: _tituloCampanha('${x['nmcampanha']}', x),
                         subtitle: Text(
                           'Produto: ${x['nmproduto'] ?? 'Produto'}\n${x['tipo'] == 'PERCENTUAL'
                               ? 'Promoção: ${x['percentual_desconto']}% OFF'
