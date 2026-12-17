@@ -150,6 +150,7 @@ class LojaRepository {
     String? endereco,
     required String cep,
     required String numeroEndereco,
+    String? complemento,
     String? instagram,
     String aberto24x7 = 'N',
     String idvalidadeprod = 'S',
@@ -188,6 +189,9 @@ class LojaRepository {
     request.fields['endloja'] = endereco ?? '';
     request.fields['nrceploja'] = cep;
     request.fields['nrendeloja'] = numeroEndereco;
+    if (complemento != null) {
+      request.fields['complementoloja'] = complemento.isEmpty ? ' ' : complemento;
+    }
     request.fields['dsinstaloja'] = instagram ?? '';
     request.fields['aberto24x7'] = aberto24x7 == 'S' ? 'S' : 'N';
     request.fields['idvalidadeprod'] = idvalidadeprod == 'N' ? 'N' : 'S';
