@@ -11,6 +11,7 @@ import '../../core/widgets/clubbar_action_bar.dart';
 import '../../core/widgets/clubbar_calendar_delegate.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import 'dados_financeiros_page.dart';
+import 'stripe_connect_piloto_secao.dart';
 import 'titular_estabelecimentos_secao.dart';
 import 'titular_financeiro_repository.dart';
 import 'titular_mercado_pago_secao.dart';
@@ -960,6 +961,7 @@ class _TitularesFinanceirosPageState extends State<TitularesFinanceirosPage> {
                               ),
                             ),
                             const SizedBox(height: 18),
+                            const StripeConnectPilotoSecao(),
                             Wrap(
                               spacing: espacamento,
                               runSpacing: espacamento,
