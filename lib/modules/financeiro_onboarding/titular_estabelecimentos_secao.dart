@@ -7,6 +7,7 @@ import '../../core/services/api_service.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../models/loja.dart';
+import 'stripe_connect_loja_secao.dart';
 
 class TitularEstabelecimentosSecao extends StatefulWidget {
   const TitularEstabelecimentosSecao({
@@ -517,6 +518,11 @@ class _TitularEstabelecimentosSecaoState
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                              StripeConnectLojaSecao(
+                                key: ValueKey(loja.lojaId),
+                                lojaId: loja.lojaId,
+                                habilitado: widget.habilitado && !_salvando,
+                              ),
                             ],
                           ),
                         ),
