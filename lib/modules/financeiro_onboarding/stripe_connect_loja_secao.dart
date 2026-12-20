@@ -42,18 +42,37 @@ class _StripeConnectLojaSecaoState extends State<StripeConnectLojaSecao> {
     return Map<String, dynamic>.from(jsonDecode(resposta.body));
   }
 
-  Future<void> _atualizar() async {
+  Future<void> _atualizar({bool sincronizarDominio = false}) async {
+    if (sincronizarDominio) setState(() => _ocupado = true);
     try {
       final situacao = await _consultar();
-      if (mounted) {
-        setState(() {
-          _situacao = situacao;
-          _falhaConsulta = false;
-          _autorizacao = null;
-        });
+      if (!mounted) return;
+      final dominio = situacao['dominio_checkout_situacao'];
+      if (sincronizarDominio &&
+          widget.habilitado &&
+          (dominio == 'PENDENTE' || dominio == 'INDISPONIVEL')) {
+        try {
+          final resposta = await ApiService.post(
+            '$_rota/sincronizar-dominio-checkout',
+            {},
+          );
+          if (resposta.statusCode == 200) {
+            situacao.addAll(jsonDecode(resposta.body) as Map<String, dynamic>);
+          }
+        } catch (_) {
+          // A consulta da conexão continua válida mesmo se o domínio estiver pendente.
+        }
       }
+      if (!mounted) return;
+      setState(() {
+        _situacao = situacao;
+        _falhaConsulta = false;
+        _autorizacao = null;
+      });
     } catch (_) {
       if (mounted) setState(() => _falhaConsulta = true);
+    } finally {
+      if (mounted && sincronizarDominio) setState(() => _ocupado = false);
     }
   }
 
@@ -98,7 +117,7 @@ class _StripeConnectLojaSecaoState extends State<StripeConnectLojaSecao> {
     final situacao = _situacao;
     if (_falhaConsulta) {
       return TextButton(
-        onPressed: _atualizar,
+        onPressed: _ocupado ? null : () => _atualizar(sincronizarDominio: true),
         child: const Text('Reconsultar Stripe'),
       );
     }
@@ -113,12 +132,20 @@ class _StripeConnectLojaSecaoState extends State<StripeConnectLojaSecao> {
         .replaceAll(RegExp(r'\.0$'), '')
         .replaceAll('.', ',');
     final autorizacao = _autorizacao;
+    final dominio = situacao['dominio_checkout'];
+    final statusDominio = switch (situacao['dominio_checkout_situacao']) {
+      'ATIVO' => 'Domínio $dominio cadastrado na Stripe.',
+      'DESATIVADO' => 'Domínio $dominio desativado na Stripe.',
+      'PENDENTE' => 'Cadastro do domínio $dominio pendente.',
+      'INDISPONIVEL' => 'Não foi possível consultar o domínio $dominio.',
+      _ => null,
+    };
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Apple Pay via Stripe · comissão de $percentual%'),
+          Text('Stripe Connect · comissão de $percentual%'),
           if (conectada)
             Text(
               applePay
@@ -127,6 +154,7 @@ class _StripeConnectLojaSecaoState extends State<StripeConnectLojaSecao> {
                   ? 'Conta Stripe conectada'
                   : 'Aguardando liberação da Stripe',
             ),
+          if (conectada && statusDominio != null) Text(statusDominio),
           if (!conectada)
             OutlinedButton(
               onPressed: widget.habilitado && !_ocupado
@@ -161,7 +189,9 @@ class _StripeConnectLojaSecaoState extends State<StripeConnectLojaSecao> {
             ),
           if (conectada || autorizacao != null)
             TextButton(
-              onPressed: _ocupado ? null : _atualizar,
+              onPressed: _ocupado
+                  ? null
+                  : () => _atualizar(sincronizarDominio: true),
               child: const Text('Atualizar situação'),
             ),
         ],
