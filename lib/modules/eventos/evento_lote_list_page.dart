@@ -984,45 +984,65 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
   }
 
   Future<void> _editarSetor(EventoSetor? existente) async {
-    final nome = TextEditingController(text: existente?.nome ?? '');
-    final descricao = TextEditingController(text: existente?.descricao ?? '');
-    final capacidade = TextEditingController(
-      text: existente?.capacidade.toString() ?? '',
-    );
+    final formKey = GlobalKey<FormState>();
+    var nome = '';
+    var descricao = '';
+    var capacidade = 0;
     final resultado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(existente == null ? 'Adicionar setor' : 'Editar setor'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nome,
-              decoration: const InputDecoration(labelText: 'Nome do setor'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descricao,
-              maxLength: 255,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Descrição do setor',
-                hintText: 'Ex.: área próxima ao palco, sem assentos marcados',
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: existente?.nome,
+                decoration: const InputDecoration(labelText: 'Nome do setor'),
+                validator: (valor) => (valor ?? '').trim().isEmpty
+                    ? 'Informe o nome do setor.'
+                    : null,
+                onSaved: (valor) => nome = (valor ?? '').trim(),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: capacidade,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Capacidade máxima de pessoas',
-                helperText: existente == null
-                    ? null
-                    : 'Ao aumentar o setor, a capacidade total do evento também pode aumentar. As reservas internas serão mantidas.',
-                helperMaxLines: 3,
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: existente?.descricao,
+                maxLength: 255,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Descrição do setor',
+                  hintText: 'Ex.: área próxima ao palco, sem assentos marcados',
+                ),
+                onSaved: (valor) => descricao = (valor ?? '').trim(),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: existente?.capacidade.toString(),
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Capacidade máxima de pessoas',
+                  helperText: existente == null
+                      ? null
+                      : 'Ao aumentar o setor, a capacidade total do evento também pode aumentar. As reservas internas serão mantidas.',
+                  helperMaxLines: 3,
+                ),
+                validator: (valor) {
+                  final texto = (valor ?? '').trim();
+                  if (texto.isEmpty) {
+                    return 'Informe a capacidade máxima de pessoas.';
+                  }
+                  final quantidade = int.tryParse(texto);
+                  if (quantidade == null || quantidade <= 0) {
+                    return 'Informe um número inteiro maior que zero.';
+                  }
+                  return null;
+                },
+                onSaved: (valor) => capacidade = int.parse(valor!.trim()),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1031,26 +1051,23 @@ class _EventoLoteListPageState extends State<EventoLoteListPage> {
           ),
           FilledButton(
             onPressed: () async {
-              final quantidade = int.tryParse(capacidade.text.trim());
-              if (nome.text.trim().isEmpty ||
-                  quantidade == null ||
-                  quantidade <= 0) {
-                return;
-              }
+              final form = formKey.currentState!;
+              if (!form.validate()) return;
+              form.save();
               try {
                 if (existente == null) {
                   await _repo.criarSetor(
                     eventoId: widget.eventoId,
-                    nome: nome.text.trim(),
-                    capacidade: quantidade,
-                    descricao: descricao.text.trim(),
+                    nome: nome,
+                    capacidade: capacidade,
+                    descricao: descricao,
                   );
                 } else {
                   await _repo.atualizarSetor(
                     setor: existente,
-                    nome: nome.text.trim(),
-                    capacidade: quantidade,
-                    descricao: descricao.text.trim(),
+                    nome: nome,
+                    capacidade: capacidade,
+                    descricao: descricao,
                   );
                 }
                 if (context.mounted) Navigator.pop(context, true);
