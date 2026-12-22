@@ -27,6 +27,7 @@ class _LojaConfiguracaoProdutosPageState
   final _diasValidadeController = TextEditingController();
   final _maximoUsoController = TextEditingController();
   bool _ativo = false;
+  bool _exibirMensagemCompra = false;
   bool _permiteUsoParcial = true;
   bool _carregando = false;
   bool _salvando = false;
@@ -48,6 +49,7 @@ class _LojaConfiguracaoProdutosPageState
       if (!mounted) return;
       setState(() {
         _ativo = config['sitcashback'] == 'ATIVO';
+        _exibirMensagemCompra = config['exibemensagemcompra'] == true;
         _valorController.text = _decimal(config['pccashback']);
         _minimoCompraController.text = _decimal(config['vrmincompra']);
         _maximoCashbackController.text = config['vrmaxcashback'] == null
@@ -124,6 +126,7 @@ class _LojaConfiguracaoProdutosPageState
         lojaId: widget.loja.lojaId,
         configuracao: {
           'sitcashback': _ativo ? 'ATIVO' : 'INATIVO',
+          'exibemensagemcompra': _exibirMensagemCompra,
           'pccashback': valor ?? 0,
           'vrmincompra': _numero(_minimoCompraController) ?? 0,
           'vrmaxcashback': _maximoCashbackController.text.trim().isEmpty
@@ -184,6 +187,19 @@ class _LojaConfiguracaoProdutosPageState
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                   ),
+                                ),
+                              ),
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                value: _exibirMensagemCompra,
+                                onChanged: _salvando || !_ativo
+                                    ? null
+                                    : (valor) => setState(
+                                        () => _exibirMensagemCompra = valor,
+                                      ),
+                                title: const Text('Mostrar cashback após a compra'),
+                                subtitle: const Text(
+                                  'Exibe o valor ganho na confirmação da compra.',
                                 ),
                               ),
                               const SizedBox(height: 12),
