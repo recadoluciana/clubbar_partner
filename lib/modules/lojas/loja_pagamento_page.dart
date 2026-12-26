@@ -8,6 +8,7 @@ import '../../core/widgets/clubbar_page_header.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../models/loja.dart';
 import '../financeiro_onboarding/titular_financeiro_repository.dart';
+import 'loja_caixa_page.dart';
 
 class LojaPagamentoPage extends StatefulWidget {
   const LojaPagamentoPage({super.key, required this.loja});
@@ -208,6 +209,19 @@ class _LojaPagamentoPageState extends State<LojaPagamentoPage> {
                       ElevatedButton(
                         onPressed: _salvando ? null : _salvar,
                         child: const Text('Salvar recebimentos'),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.point_of_sale_outlined),
+                        title: const Text('Frente de caixa'),
+                        subtitle: const Text('Maquininha Point e estoque'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                LojaCaixaPage(lojaId: widget.loja.lojaId),
+                          ),
+                        ),
                       ),
                     ],
                   ),
