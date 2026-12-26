@@ -311,9 +311,6 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
   }
 
   String _descricaoLancamento(Map<String, dynamic> item) {
-    final nomeCliente = item['nome_cliente']?.toString().trim() ?? '';
-    if (nomeCliente.isNotEmpty) return nomeCliente;
-
     final descricao = item['descricao']?.toString() ?? 'Pagamento';
     return descricao.replaceFirst(
       RegExp(r'\s-\s\d{2}/\d{2}/\d{4}\s\d{2}:\d{2}$'),
@@ -705,6 +702,14 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
                         const Text('Nenhum pagamento encontrado no período.')
                       else
                         ..._pagamentos.map((item) {
+                          final nomeCadastrado =
+                              item['nome_cliente_cadastrado']?.toString().trim() ??
+                              '';
+                          final nomePagador =
+                              item['nome_cliente']?.toString().trim() ?? '';
+                          final nomeCliente = nomeCadastrado.isNotEmpty
+                              ? nomeCadastrado
+                              : nomePagador;
                           final data = HorarioBrasil.deTextoBrasil(
                             item['data'],
                           );
@@ -751,6 +756,15 @@ class _ExtratoMercadoPagoPageState extends State<ExtratoMercadoPagoPage> {
                                                   fontSize: 12,
                                                 ),
                                               ),
+                                            Text(
+                                              nomeCliente.isEmpty
+                                                  ? 'Cliente não identificado'
+                                                  : 'Cliente: $nomeCliente',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
                                             Wrap(
                                               crossAxisAlignment:
                                                   WrapCrossAlignment.center,
