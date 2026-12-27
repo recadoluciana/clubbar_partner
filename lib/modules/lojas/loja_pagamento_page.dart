@@ -214,7 +214,7 @@ class _LojaPagamentoPageState extends State<LojaPagamentoPage> {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.point_of_sale_outlined),
                         title: const Text('Frente de caixa'),
-                        subtitle: const Text('Maquininha Point e estoque'),
+                        subtitle: const Text('Estoque por produto'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(

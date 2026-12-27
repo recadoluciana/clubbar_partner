@@ -18,6 +18,7 @@ import '../organizacao/organizacao_list_page.dart';
 import '../painel_gerencial/painel_gerencial_page.dart';
 import '../usuarios/usuario_list_page.dart';
 import '../financeiro_onboarding/titulares_financeiros_page.dart';
+import '../financeiro_onboarding/terminal_point_loja_page.dart';
 import '../atracoes/atracao_list_page.dart';
 import '../estilos_musicais/estilo_musical_list_page.dart';
 import '../auditoria/auditoria_page.dart';
@@ -789,6 +790,25 @@ class _DashboardPageState extends State<DashboardPage> {
                                       'Pessoa física ou jurídica responsável pelos recebimentos.',
                                   icone: Icons.account_balance_wallet_rounded,
                                   onTap: () => _abrirFinanceiro(),
+                                ),
+                                _opcao(
+                                  titulo: 'Terminal Point da loja',
+                                  subtitulo:
+                                      'Associe ou desassocie a maquininha.',
+                                  icone: Icons.point_of_sale_outlined,
+                                  onTap:
+                                      _podeVerGerencial &&
+                                          _organizacaoId != null
+                                      ? () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                TerminalPointLojaPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 if (_mostrarAsaas)
                                   _opcao(
