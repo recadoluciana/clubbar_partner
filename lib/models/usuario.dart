@@ -4,6 +4,7 @@ class Usuario {
   final int? lojaId;
   final String nmusuario;
   final String emailuser;
+  final String? identificacao;
   final String dscargo;
   final String? situsuario;
 
@@ -13,6 +14,7 @@ class Usuario {
     this.lojaId,
     required this.nmusuario,
     required this.emailuser,
+    this.identificacao,
     required this.dscargo,
     this.situsuario,
   });
@@ -24,8 +26,19 @@ class Usuario {
       lojaId: json['loja_id'],
       nmusuario: (json['nmusuario'] ?? '').toString(),
       emailuser: (json['emailuser'] ?? '').toString(),
+      identificacao: json['identificacao']?.toString(),
       dscargo: json['dscargo']?.toString() ?? 'BARMAN',
       situsuario: json['situsuario']?.toString(),
     );
   }
+
+  String get acesso => identificacao ?? emailuser;
+
+  static bool usaIdentificacao(String cargo) => const {
+    'BARMAN',
+    'WAITER',
+    'CASHIER',
+    'TICKETMAN',
+    'MOTOBOY',
+  }.contains(cargo.trim().toUpperCase());
 }

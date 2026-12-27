@@ -25,7 +25,7 @@ class UsuarioRepository {
   Future<void> criar({
     required int organizacaoId,
     required String nome,
-    required String email,
+    String? email,
     required String senha,
     required String dscargo,
     int? lojaId,
@@ -34,7 +34,7 @@ class UsuarioRepository {
     final response =
         await ApiService.post('/organizacoes/$organizacaoId/usuarios', {
           'nmusuario': nome,
-          'emailuser': email,
+          'emailuser': ?email,
           'senha': senha,
           'dscargo': dscargo,
           'loja_id': lojaId,
@@ -60,7 +60,7 @@ class UsuarioRepository {
       '/organizacoes/$organizacaoId/usuarios/$usuarioId',
       {
         'nmusuario': nome,
-        'emailuser': email,
+        'emailuser': ?email,
         'senha': senha,
         'dscargo': dscargo,
         'loja_id': lojaId,
