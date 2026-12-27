@@ -7,6 +7,7 @@ import '../../core/repositories/loja_repository.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/utils/horario_brasil.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_card.dart';
 import '../../core/widgets/clubbar_page_header.dart';
@@ -113,12 +114,12 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
   }
 
   List<CompraProduto> _filtrarBusca(List<CompraProduto> compras) {
-    final termo = _busca.trim().toLowerCase();
+    final termo = normalizarTextoBusca(_busca);
     if (termo.isEmpty) return compras;
     return compras.where((compra) {
-      return compra.produto.toLowerCase().contains(termo) ||
-          compra.clienteExibido.toLowerCase().contains(termo) ||
-          compra.emailExibido.toLowerCase().contains(termo);
+      return normalizarTextoBusca(compra.produto).contains(termo) ||
+          normalizarTextoBusca(compra.clienteExibido).contains(termo) ||
+          normalizarTextoBusca(compra.emailExibido).contains(termo);
     }).toList();
   }
 

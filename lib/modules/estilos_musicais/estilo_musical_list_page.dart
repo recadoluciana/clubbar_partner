@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/repositories/atracao_repository.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/clubbar_colors.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
@@ -25,9 +26,11 @@ class _EstiloMusicalListPageState extends State<EstiloMusicalListPage> {
   String _nomeOrganizacao = 'Empresa não identificada';
 
   List<EstiloMusical> get _filtrados {
-    final termo = _busca.text.trim().toLowerCase();
+    final termo = normalizarTextoBusca(_busca.text);
     if (termo.isEmpty) return _itens;
-    return _itens.where((e) => e.nome.toLowerCase().contains(termo)).toList();
+    return _itens
+        .where((e) => normalizarTextoBusca(e.nome).contains(termo))
+        .toList();
   }
 
   @override
@@ -182,11 +185,10 @@ class _EstiloMusicalListPageState extends State<EstiloMusicalListPage> {
         barrierDismissible: false,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) {
+            final termo = normalizarTextoBusca(busca);
             final filtrados = disponiveis
                 .where(
-                  (estilo) => estilo.nome.toLowerCase().contains(
-                    busca.trim().toLowerCase(),
-                  ),
+                  (estilo) => normalizarTextoBusca(estilo.nome).contains(termo),
                 )
                 .toList();
             final todosSelecionados =

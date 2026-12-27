@@ -8,6 +8,7 @@ import '../../core/services/storage_service.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/utils/horario_brasil.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_card.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
@@ -182,22 +183,22 @@ class _LojaListPageState extends State<LojaListPage> {
   }
 
   List<Loja> _aplicarFiltro(List<Loja> lojas, String texto) {
-    final busca = texto.trim().toLowerCase();
+    final busca = normalizarTextoBusca(texto);
 
     if (busca.isEmpty) {
       return List<Loja>.from(lojas);
     }
 
     return lojas.where((loja) {
-      final nome = loja.nmloja.toLowerCase();
-      final endereco = (loja.endloja ?? '').toLowerCase();
-      final bairro = (loja.dsbairroloja ?? '').toLowerCase();
-      final instagram = (loja.dsinstaloja ?? '').toLowerCase();
-      final telefone = (loja.nrtelloja ?? '').toLowerCase();
-      final status = (loja.sitloja ?? '').toLowerCase();
-      final estado = (loja.nmestado ?? '').toLowerCase();
-      final siglaEstado = (loja.sgestado ?? '').toLowerCase();
-      final cidade = (loja.nmcidade ?? '').toLowerCase();
+      final nome = normalizarTextoBusca(loja.nmloja);
+      final endereco = normalizarTextoBusca(loja.endloja ?? '');
+      final bairro = normalizarTextoBusca(loja.dsbairroloja ?? '');
+      final instagram = normalizarTextoBusca(loja.dsinstaloja ?? '');
+      final telefone = normalizarTextoBusca(loja.nrtelloja ?? '');
+      final status = normalizarTextoBusca(loja.sitloja ?? '');
+      final estado = normalizarTextoBusca(loja.nmestado ?? '');
+      final siglaEstado = normalizarTextoBusca(loja.sgestado ?? '');
+      final cidade = normalizarTextoBusca(loja.nmcidade ?? '');
 
       return loja.lojaId.toString().contains(busca) ||
           nome.contains(busca) ||

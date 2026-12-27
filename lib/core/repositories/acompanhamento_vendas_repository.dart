@@ -4,6 +4,7 @@ import '../../models/acompanhamento_vendas.dart';
 import '../../models/cliente_compras.dart';
 import '../../models/vendas_produtos_periodo.dart';
 import '../services/api_service.dart';
+import '../utils/text_normalizer.dart';
 
 class AcompanhamentoVendasRepository {
   String _erro(String body, String padrao) {
@@ -118,7 +119,7 @@ class AcompanhamentoVendasRepository {
   }
 
   Future<List<ClienteComCompras>> clientesComCompras({String? busca}) async {
-    final termo = busca?.trim() ?? '';
+    final termo = normalizarTextoBusca(busca ?? '');
     final query = termo.isEmpty
         ? ''
         : '?busca=${Uri.encodeQueryComponent(termo)}';

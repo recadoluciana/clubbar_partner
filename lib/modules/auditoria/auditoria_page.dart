@@ -7,6 +7,7 @@ import '../../core/repositories/auditoria_repository.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/clubbar_colors.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/auditoria.dart';
@@ -45,17 +46,17 @@ class _AuditoriaPageState extends State<AuditoriaPage> {
   }
 
   List<AuditoriaItem> get _filtrados {
-    final termo = _busca.text.trim().toLowerCase();
+    final termo = normalizarTextoBusca(_busca.text);
     return _itens.where((item) {
       if (_acao != null && item.acao != _acao) return false;
       if (_tabela != null && item.tabela != _tabela) return false;
       if (_lojaId != null && item.lojaId != _lojaId) return false;
       if (termo.isEmpty) return true;
-      return item.atorNome.toLowerCase().contains(termo) ||
-          (item.atorEmail ?? '').toLowerCase().contains(termo) ||
-          item.tabela.toLowerCase().contains(termo) ||
-          item.registroId.toLowerCase().contains(termo) ||
-          (item.rota ?? '').toLowerCase().contains(termo);
+      return normalizarTextoBusca(item.atorNome).contains(termo) ||
+          normalizarTextoBusca(item.atorEmail ?? '').contains(termo) ||
+          normalizarTextoBusca(item.tabela).contains(termo) ||
+          normalizarTextoBusca(item.registroId).contains(termo) ||
+          normalizarTextoBusca(item.rota ?? '').contains(termo);
     }).toList();
   }
 

@@ -4,6 +4,7 @@ import '../../models/cidade.dart';
 import '../../models/estado.dart';
 import '../repositories/localidade_repository.dart';
 import '../theme/clubbar_colors.dart';
+import '../utils/text_normalizer.dart';
 
 typedef LocalidadeChanged = void Function(Estado? estado, Cidade? cidade);
 
@@ -330,29 +331,17 @@ class _ClubbarLocalidadeFieldState extends State<ClubbarLocalidadeField> {
     );
   }
 
-  String _normalizar(String valor) {
-    return valor
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp('[áàâãä]'), 'a')
-        .replaceAll(RegExp('[éèêë]'), 'e')
-        .replaceAll(RegExp('[íìîï]'), 'i')
-        .replaceAll(RegExp('[óòôõö]'), 'o')
-        .replaceAll(RegExp('[úùûü]'), 'u')
-        .replaceAll('ç', 'c');
-  }
-
   Iterable<Estado> _filtrarEstados(TextEditingValue valor) {
-    final pesquisa = _normalizar(valor.text);
+    final pesquisa = normalizarTextoBusca(valor.text);
 
     if (pesquisa.isEmpty) {
       return _estados;
     }
 
     return _estados.where((estado) {
-      final nome = _normalizar(estado.nmestado);
-      final sigla = _normalizar(estado.sgestado);
-      final descricao = _normalizar(estado.descricao);
+      final nome = normalizarTextoBusca(estado.nmestado);
+      final sigla = normalizarTextoBusca(estado.sgestado);
+      final descricao = normalizarTextoBusca(estado.descricao);
 
       return nome.contains(pesquisa) ||
           sigla.contains(pesquisa) ||
@@ -361,14 +350,14 @@ class _ClubbarLocalidadeFieldState extends State<ClubbarLocalidadeField> {
   }
 
   Iterable<Cidade> _filtrarCidades(TextEditingValue valor) {
-    final pesquisa = _normalizar(valor.text);
+    final pesquisa = normalizarTextoBusca(valor.text);
 
     if (pesquisa.isEmpty) {
       return _cidades;
     }
 
     return _cidades.where((cidade) {
-      return _normalizar(cidade.nmcidade).contains(pesquisa);
+      return normalizarTextoBusca(cidade.nmcidade).contains(pesquisa);
     });
   }
 

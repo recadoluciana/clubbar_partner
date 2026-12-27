@@ -8,6 +8,7 @@ import '../../core/repositories/evento_repository.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
 import '../../core/utils/horario_brasil.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
@@ -177,15 +178,15 @@ class _EventoListPageState extends State<EventoListPage> {
   }
 
   List<Evento> _aplicarFiltro(List<Evento> eventos, String texto) {
-    final busca = texto.trim().toLowerCase();
+    final busca = normalizarTextoBusca(texto);
     if (busca.isEmpty) return List<Evento>.from(eventos);
 
     return eventos.where((evento) {
       return evento.eventoId.toString().contains(busca) ||
-          evento.nmtituloevento.toLowerCase().contains(busca) ||
-          (evento.statusevento ?? '').toLowerCase().contains(busca) ||
-          (evento.nmlocalevento ?? '').toLowerCase().contains(busca) ||
-          (evento.dsendlocevento ?? '').toLowerCase().contains(busca);
+          normalizarTextoBusca(evento.nmtituloevento).contains(busca) ||
+          normalizarTextoBusca(evento.statusevento ?? '').contains(busca) ||
+          normalizarTextoBusca(evento.nmlocalevento ?? '').contains(busca) ||
+          normalizarTextoBusca(evento.dsendlocevento ?? '').contains(busca);
     }).toList();
   }
 
