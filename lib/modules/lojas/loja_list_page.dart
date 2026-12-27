@@ -14,6 +14,7 @@ import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../models/loja.dart';
 import 'horario_funcionamento_screen.dart';
+import 'loja_caixa_page.dart';
 import 'loja_form_page.dart';
 import 'loja_imagens_page.dart';
 import 'loja_conteudo_page.dart';
@@ -308,6 +309,16 @@ class _LojaListPageState extends State<LojaListPage> {
       ),
     );
     if (alterado == true && mounted) await _carregarLojas();
+  }
+
+  Future<void> _abrirFrenteDeCaixa(Loja loja) async {
+    if (!_podeAlterarLoja(loja)) {
+      _avisarSomenteConsulta();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => LojaCaixaPage(lojaId: loja.lojaId)),
+    );
   }
 
   Future<bool> _confirmarExclusao(Loja loja) async {
@@ -753,6 +764,8 @@ class _LojaListPageState extends State<LojaListPage> {
         switch (acao) {
           case 'produtos':
             _abrirConfiguracaoProdutos(loja);
+          case 'caixa':
+            _abrirFrenteDeCaixa(loja);
           case 'horarios':
             _abrirHorarios(loja);
           case 'conteudo':
@@ -760,6 +773,15 @@ class _LojaListPageState extends State<LojaListPage> {
         }
       },
       itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: 'caixa',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.point_of_sale_outlined),
+            title: Text('Frente de caixa'),
+          ),
+        ),
         const PopupMenuItem(
           value: 'produtos',
           child: ListTile(
