@@ -91,6 +91,7 @@ class AcompanhamentoVendasRepository {
     required DateTime inicio,
     required DateTime fim,
     int offset = 0,
+    bool somenteContaAtual = false,
   }) async {
     final uri = Uri(
       path: '/acompanhamento-vendas/vendas-produtos',
@@ -99,6 +100,7 @@ class AcompanhamentoVendasRepository {
         'inicio': inicio.toIso8601String().split('T').first,
         'fim': fim.toIso8601String().split('T').first,
         'offset': '$offset',
+        if (somenteContaAtual) 'somente_conta_atual': 'true',
       },
     );
     final resposta = await ApiService.get(uri.toString());

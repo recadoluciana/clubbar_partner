@@ -30,6 +30,8 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
   late DateTimeRange _periodo;
   List<Loja> _lojas = const [];
   int? _lojaId;
+  bool _podeFiltrarConta = false;
+  bool _somenteContaAtual = false;
   bool _carregando = false;
   String? _erro;
   VendasProdutosPeriodo? _consulta;
@@ -62,9 +64,11 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
 
   Future<void> _carregarLojas() async {
     final lojaDoUsuario = await StorageService.getLojaId();
+    final cargo = (await StorageService.getCargo())?.trim().toUpperCase();
     final lojas = await LojaRepository().listar(widget.organizacaoId);
     if (!mounted) return;
     setState(() {
+      _podeFiltrarConta = cargo == 'ADMIN' || cargo == 'SUPERADMIN';
       _lojas = lojaDoUsuario == null
           ? lojas
           : lojas.where((loja) => loja.lojaId == lojaDoUsuario).toList();
@@ -87,6 +91,7 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
       inicio: _periodo.start,
       fim: _periodo.end,
       offset: mais ? _vendas.length : 0,
+      somenteContaAtual: _somenteContaAtual,
     );
     if (!mounted) return;
     setState(() {
@@ -331,6 +336,27 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
                   _executar(_consultar);
                 },
         ),
+      if (_lojaId != null && _podeFiltrarConta) ...[
+        const SizedBox(height: 12),
+        DropdownButtonFormField<bool>(
+          initialValue: _somenteContaAtual,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Conta Mercado Pago'),
+          items: const [
+            DropdownMenuItem(value: false, child: Text('Todas as vendas')),
+            DropdownMenuItem(value: true, child: Text('Conta atual')),
+          ],
+          onChanged: _carregando
+              ? null
+              : (somenteAtual) {
+                  if (somenteAtual == null ||
+                      somenteAtual == _somenteContaAtual)
+                    return;
+                  setState(() => _somenteContaAtual = somenteAtual);
+                  _executar(_consultar);
+                },
+        ),
+      ],
       if (_lojaId != null)
         ListTile(
           contentPadding: EdgeInsets.zero,
