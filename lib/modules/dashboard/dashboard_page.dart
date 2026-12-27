@@ -31,6 +31,7 @@ import '../extrato_asaas/extrato_asaas_page.dart';
 import '../extrato_mercado_pago/extrato_mercado_pago_page.dart';
 import '../acompanhamento_vendas/acompanhamento_vendas_page.dart';
 import '../acompanhamento_vendas/compras_produtos_page.dart';
+import '../acompanhamento_vendas/vendas_produtos_periodo_page.dart';
 import '../clientes/clientes_compras_page.dart';
 import '../eventos/evento_list_page.dart';
 import '../ingressos/catalogo_ingressos_partner_page.dart';
@@ -952,6 +953,25 @@ class _DashboardPageState extends State<DashboardPage> {
                                   icone: Icons.receipt_long_rounded,
                                   onTap: _podeVerGerencial
                                       ? _abrirComprasProdutos
+                                      : null,
+                                ),
+                                _opcao(
+                                  titulo: 'Vendas de produtos no período',
+                                  subtitulo:
+                                      'Veja os cupons, as entregas e os valores das vendas.',
+                                  icone: Icons.point_of_sale_outlined,
+                                  onTap:
+                                      _podeVerGerencial &&
+                                          _organizacaoId != null
+                                      ? () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                VendasProdutosPeriodoPage(
+                                                  organizacaoId:
+                                                      _organizacaoId!,
+                                                ),
+                                          ),
+                                        )
                                       : null,
                                 ),
                               ],

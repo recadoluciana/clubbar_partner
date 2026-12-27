@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../models/acompanhamento_vendas.dart';
 import '../../models/cliente_compras.dart';
+import '../../models/vendas_produtos_periodo.dart';
 import '../services/api_service.dart';
 
 class AcompanhamentoVendasRepository {
@@ -83,6 +84,35 @@ class AcompanhamentoVendasRepository {
       compras.addAll(pagina);
       if (pagina.length < tamanhoPagina) return compras;
     }
+  }
+
+  Future<VendasProdutosPeriodo> vendasProdutosNoPeriodo({
+    required int lojaId,
+    required DateTime inicio,
+    required DateTime fim,
+    int offset = 0,
+  }) async {
+    final uri = Uri(
+      path: '/acompanhamento-vendas/vendas-produtos',
+      queryParameters: {
+        'loja_id': '$lojaId',
+        'inicio': inicio.toIso8601String().split('T').first,
+        'fim': fim.toIso8601String().split('T').first,
+        'offset': '$offset',
+      },
+    );
+    final resposta = await ApiService.get(uri.toString());
+    if (resposta.statusCode != 200) {
+      throw Exception(
+        _erro(
+          resposta.body,
+          'Não foi possível consultar as vendas de produtos.',
+        ),
+      );
+    }
+    return VendasProdutosPeriodo.fromJson(
+      jsonDecode(resposta.body) as Map<String, dynamic>,
+    );
   }
 
   Future<List<ClienteComCompras>> clientesComCompras({String? busca}) async {
