@@ -14,15 +14,23 @@ class AppTheme {
         englishLike: tipografia.englishLike.apply(fontSizeFactor: 0.92),
       ),
 
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: ClubbarColors.primaria,
-        brightness: Brightness.light,
-      ),
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: ClubbarColors.primaria,
+            brightness: Brightness.light,
+          ).copyWith(
+            primary: ClubbarColors.primaria,
+            onPrimary: ClubbarColors.branco,
+            primaryContainer: ClubbarColors.primariaClaro,
+            onPrimaryContainer: ClubbarColors.primariaEscuro,
+          ),
 
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: ClubbarColors.primaria,
+        foregroundColor: ClubbarColors.branco,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
       ),
 

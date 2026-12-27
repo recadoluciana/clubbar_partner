@@ -619,8 +619,6 @@ class _PainelGerencialPageState extends State<PainelGerencialPage> {
     return Scaffold(
       backgroundColor: ClubbarColors.fundo,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
         elevation: 0,
         toolbarHeight: 60,
         automaticallyImplyLeading: false,

@@ -36,7 +36,7 @@ class ClubbarPageHeader extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF8FD3A8),
+            ClubbarColors.primariaMedia,
             ClubbarColors.primariaClaro,
             ClubbarColors.fundo,
           ],

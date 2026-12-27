@@ -38,8 +38,6 @@ class ClubbarAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (!mostrarTopbar) return const SizedBox.shrink();
 
     return AppBar(
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
       elevation: 0,
       centerTitle: true,
       toolbarHeight: 60,
