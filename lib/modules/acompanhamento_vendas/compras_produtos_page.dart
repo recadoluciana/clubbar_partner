@@ -117,8 +117,8 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
     if (termo.isEmpty) return compras;
     return compras.where((compra) {
       return compra.produto.toLowerCase().contains(termo) ||
-          compra.cliente.toLowerCase().contains(termo) ||
-          compra.emailCliente.toLowerCase().contains(termo);
+          compra.clienteExibido.toLowerCase().contains(termo) ||
+          compra.emailExibido.toLowerCase().contains(termo);
     }).toList();
   }
 
@@ -560,7 +560,7 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            compra.cliente,
+                                            '${compra.clienteExibido} • Venda #${compra.vendaId}',
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -572,9 +572,9 @@ class _ComprasProdutosPageState extends State<ComprasProdutosPage> {
                                               fontWeight: FontWeight.w700,
                                             ),
                                           ),
-                                          if (compra.emailCliente.isNotEmpty)
+                                          if (compra.emailExibido.isNotEmpty)
                                             Text(
-                                              compra.emailCliente,
+                                              compra.emailExibido,
                                               style: const TextStyle(
                                                 fontSize: 13,
                                                 color: ClubbarColors

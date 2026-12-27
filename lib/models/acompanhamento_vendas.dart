@@ -54,6 +54,8 @@ class ProdutosPendentesResumo {
 }
 
 class CompraProduto {
+  static const _emailCadastroCaixa = 'consumidor.nao.identificado@clubbar.app';
+
   final int itemVendaId;
   final int vendaId;
   final String loja;
@@ -73,6 +75,13 @@ class CompraProduto {
   final DateTime? dataRetirada;
   final String responsavelRetirada;
   final bool cortesia;
+
+  bool get _clienteDoCaixa =>
+      emailCliente.trim().toLowerCase() == _emailCadastroCaixa;
+
+  String get clienteExibido => _clienteDoCaixa ? 'Caixa Point Smart2' : cliente;
+
+  String get emailExibido => _clienteDoCaixa ? '' : emailCliente;
 
   const CompraProduto({
     required this.itemVendaId,
