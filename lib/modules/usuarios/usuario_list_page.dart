@@ -6,6 +6,7 @@ import '../../core/repositories/loja_repository.dart';
 import '../../core/repositories/usuario_repository.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/clubbar_colors.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
 import '../../core/widgets/clubbar_card.dart';
@@ -258,13 +259,14 @@ class _UsuarioListPageState extends State<UsuarioListPage> {
   }
 
   List<Usuario> _aplicarFiltro(List<Usuario> usuarios, String texto) {
-    final busca = texto.trim().toLowerCase();
+    final busca = normalizarTextoBusca(texto);
 
     return usuarios.where((usuario) {
       final pertenceAoEstabelecimento =
           usuario.lojaId == null || usuario.lojaId == _lojaSelecionadaId;
       return pertenceAoEstabelecimento &&
-          (busca.isEmpty || usuario.nmusuario.toLowerCase().contains(busca));
+          (busca.isEmpty ||
+              normalizarTextoBusca(usuario.nmusuario).contains(busca));
     }).toList();
   }
 

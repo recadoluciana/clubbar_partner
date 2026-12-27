@@ -12,6 +12,7 @@ import 'package:mime/mime.dart';
 import '../config/api_config.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../utils/text_normalizer.dart';
 
 class CardapioRepository {
   dynamic _json(dynamic response) => response.body.trim().isEmpty
@@ -277,7 +278,7 @@ class CardapioRepository {
   ) async {
     final response = await ApiService.get(
       '/organizacoes/$organizacaoId/produtos/fotos-pixabay'
-      '?busca=${Uri.encodeQueryComponent(busca.trim())}',
+      '?busca=${Uri.encodeQueryComponent(normalizarTextoBusca(busca))}',
     );
     if (response.statusCode != 200) {
       throw _erro(response, 'Não foi possível buscar as fotos padronizadas.');

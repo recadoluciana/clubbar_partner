@@ -80,6 +80,18 @@ void main() {
       expect(find.text('Expirado'), findsOneWidget);
       expect(find.text('Caixa Point Smart2 • Venda #315'), findsOneWidget);
       expect(find.text('consumidor.nao.identificado@clubbar.app'), findsNothing);
+      final campoBusca = find.byType(TextField);
+      final agua = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == 'Água',
+      );
+      for (final termo in ['agua', 'AGUA', 'ÁGUA', 'Água', 'A\u0301gua']) {
+        await tester.enterText(campoBusca, termo);
+        await tester.pumpAndSettle();
+        expect(agua, findsOneWidget);
+        expect(find.text('Cerveja'), findsNothing);
+      }
+      await tester.enterText(campoBusca, '');
+      await tester.pumpAndSettle();
       final lista = find.descendant(of: find.byType(RefreshIndicator), matching: find.byType(Scrollable)).first;
       await tester.scrollUntilVisible(find.text('Expira em 20/12/2026'), 200, scrollable: lista);
       await tester.pumpAndSettle();

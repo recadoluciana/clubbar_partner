@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
@@ -475,7 +476,10 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
   @override
   Widget build(BuildContext context) {
     final itens = _itens
-        .where((e) => '${e['nmcategoria']}'.toLowerCase().contains(_busca))
+        .where(
+          (e) =>
+              normalizarTextoBusca('${e['nmcategoria'] ?? ''}').contains(_busca),
+        )
         .toList();
     return Scaffold(
       appBar: ClubbarAppBar(
@@ -501,7 +505,7 @@ class _CategoriasProdutosPageState extends State<CategoriasProdutosPage> {
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Buscar categoria',
               ),
-              onChanged: (v) => setState(() => _busca = v.trim().toLowerCase()),
+              onChanged: (v) => setState(() => _busca = normalizarTextoBusca(v)),
             ),
           ),
           Expanded(

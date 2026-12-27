@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/repositories/categoria_repository.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/theme/clubbar_colors.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_action_bar.dart';
@@ -181,7 +182,7 @@ class _CategoriaListPageState extends State<CategoriaListPage> {
   }
 
   List<Categoria> _aplicarFiltro(List<Categoria> categorias, String texto) {
-    final busca = texto.trim().toLowerCase();
+    final busca = normalizarTextoBusca(texto);
 
     if (busca.isEmpty) {
       return List<Categoria>.from(categorias);
@@ -189,8 +190,8 @@ class _CategoriaListPageState extends State<CategoriaListPage> {
 
     return categorias.where((categoria) {
       final id = categoria.categoriaId.toString();
-      final nome = categoria.nmcategoria.toLowerCase();
-      final status = (categoria.sitcategoria ?? '').toLowerCase();
+      final nome = normalizarTextoBusca(categoria.nmcategoria);
+      final status = normalizarTextoBusca(categoria.sitcategoria ?? '');
       final ordem = (categoria.idordcategoria ?? 0).toString();
 
       return id.contains(busca) ||

@@ -9,6 +9,7 @@ import '../../core/config/api_config.dart';
 import '../../core/repositories/loja_repository.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
+import '../../core/utils/text_normalizer.dart';
 import '../../models/loja.dart';
 import '../../core/widgets/clubbar_app_bar.dart';
 import '../../core/widgets/clubbar_page_header.dart';
@@ -522,6 +523,15 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
     );
   }
 
+  Iterable<dynamic> get _campanhasFiltradas {
+    final termo = normalizarTextoBusca(_busca.text);
+    return _campanhas.where(
+      (campanha) => normalizarTextoBusca(
+        '${campanha['titulo']} ${campanha['mensagem']}',
+      ).contains(termo),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _loja == null && !_criando,
@@ -686,24 +696,12 @@ class _CampanhasPromocionaisPageState extends State<CampanhasPromocionaisPage> {
                                 'Campanhas',
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
-                              if (_campanhas
-                                  .where(
-                                    (c) => '${c['titulo']} ${c['mensagem']}'
-                                        .toLowerCase()
-                                        .contains(
-                                          _busca.text.trim().toLowerCase(),
-                                        ),
-                                  )
-                                  .isEmpty)
+                              if (_campanhasFiltradas.isEmpty)
                                 const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 16),
                                   child: Text('Nenhuma campanha encontrada.'),
                                 ),
-                              for (final c in _campanhas.where(
-                                (c) => '${c['titulo']} ${c['mensagem']}'
-                                    .toLowerCase()
-                                    .contains(_busca.text.trim().toLowerCase()),
-                              ))
+                              for (final c in _campanhasFiltradas)
                                 CampanhaCard(
                                   campanha: c as Map,
                                   onPreview: () => _mostrarPreview(campanha: c),
