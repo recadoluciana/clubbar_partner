@@ -112,6 +112,17 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
       locale: const Locale('pt', 'BR'),
       helpText: 'Período das vendas',
       confirmText: 'Aplicar',
+      builder: (context, child) {
+        if (MediaQuery.sizeOf(context).width >= 450) return child!;
+        return DatePickerTheme(
+          data: DatePickerTheme.of(context).copyWith(
+            rangePickerHeaderHeadlineStyle: Theme.of(
+              context,
+            ).textTheme.titleMedium,
+          ),
+          child: child!,
+        );
+      },
     );
     if (!mounted || periodo == null) return;
     setState(() => _periodo = periodo);
@@ -188,8 +199,8 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
 
   Color _corSituacao(SituacaoItemVenda situacao) => switch (situacao) {
     SituacaoItemVenda.entregue => ClubbarColors.sucesso,
-    SituacaoItemVenda.pendente ||
     SituacaoItemVenda.cancelamentoSolicitado => ClubbarColors.aviso,
+    SituacaoItemVenda.pendente ||
     SituacaoItemVenda.expirado ||
     SituacaoItemVenda.cancelado => ClubbarColors.erro,
   };
@@ -209,6 +220,9 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
                 style: TextStyle(
                   color: _corSituacao(item.situacao),
                   fontSize: 12,
+                  fontWeight: item.situacao == SituacaoItemVenda.pendente
+                      ? FontWeight.w800
+                      : null,
                 ),
               ),
             ],
@@ -280,22 +294,26 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
 
   Widget _estadoDasEntregas(VendaProdutoPeriodo venda) {
     final situacoes = venda.itens.map((item) => item.situacao).toSet();
-    final todosEntregues =
-        situacoes.length == 1 && situacoes.contains(SituacaoItemVenda.entregue);
-    final rotulo = situacoes.length == 1
-        ? situacoes.single.rotulo
-        : situacoes.contains(SituacaoItemVenda.entregue)
-        ? 'Entrega parcial'
-        : 'Sem entrega concluída';
+    final situacao = situacoes.length == 1 ? situacoes.single : null;
+    final parcial =
+        situacao == null && situacoes.contains(SituacaoItemVenda.entregue);
+    final rotulo =
+        situacao?.rotulo ??
+        (parcial ? 'Entrega parcial' : 'Sem entrega concluída');
+    final cor = switch (situacao) {
+      SituacaoItemVenda.entregue => ClubbarColors.sucesso,
+      SituacaoItemVenda.pendente => ClubbarColors.erro,
+      _ => parcial ? Colors.blue.shade800 : ClubbarColors.textoSecundario,
+    };
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         rotulo,
         style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: todosEntregues
-              ? ClubbarColors.sucesso
-              : ClubbarColors.textoSecundario,
+          fontWeight: situacao == SituacaoItemVenda.pendente
+              ? FontWeight.w800
+              : FontWeight.w700,
+          color: cor,
         ),
       ),
     );
@@ -357,17 +375,7 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
                 },
         ),
       ],
-      if (_lojaId != null)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.date_range_outlined),
-          title: const Text('Período da consulta'),
-          subtitle: Text(
-            '${_data.format(_periodo.start)} a ${_data.format(_periodo.end)}',
-          ),
-          trailing: const Icon(Icons.edit_calendar_outlined),
-          onTap: _carregando ? null : _selecionarPeriodo,
-        ),
+      if (_lojas.isNotEmpty) const SizedBox(height: 12),
     ],
   );
 
@@ -388,9 +396,17 @@ class _VendasProdutosPeriodoPageState extends State<VendasProdutosPeriodoPage> {
       ),
       body: Column(
         children: [
-          const ClubbarPageHeader(
+          ClubbarPageHeader(
             titulo: 'Vendas de produtos no período',
-            subtitulo: '',
+            subtitulo:
+                '${_data.format(_periodo.start)} a ${_data.format(_periodo.end)}',
+            trailing: IconButton(
+              tooltip: 'Alterar período',
+              onPressed: _carregando || _lojaId == null
+                  ? null
+                  : _selecionarPeriodo,
+              icon: const Icon(Icons.edit_calendar_outlined),
+            ),
           ),
           if (_carregando) const LinearProgressIndicator(),
           Expanded(

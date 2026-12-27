@@ -1,8 +1,11 @@
 import 'dart:convert';
 
+import 'package:clubbar_partner/core/theme/clubbar_colors.dart';
+import 'package:clubbar_partner/core/widgets/clubbar_page_header.dart';
 import 'package:clubbar_partner/modules/acompanhamento_vendas/vendas_produtos_periodo_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -82,7 +85,11 @@ void main() {
 
     await http.runWithClient(() async {
       await tester.pumpWidget(
-        const MaterialApp(home: VendasProdutosPeriodoPage(organizacaoId: 1)),
+        const MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: [Locale('pt', 'BR')],
+          home: VendasProdutosPeriodoPage(organizacaoId: 1),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Vendas de produtos no período'), findsOneWidget);
@@ -93,6 +100,26 @@ void main() {
       expect(find.text('Entregue'), findsOneWidget);
       expect(find.text('Aguardando entrega'), findsOneWidget);
       expect(find.textContaining('6,74'), findsOneWidget);
+      final cabecalho = find.byType(ClubbarPageHeader);
+      expect(
+        tester.widget<ClubbarPageHeader>(cabecalho).subtitulo,
+        matches(r'^\d{2}/\d{2}/\d{4} a \d{2}/\d{2}/\d{4}$'),
+      );
+      final calendario = find.descendant(
+        of: cabecalho,
+        matching: find.byTooltip('Alterar período'),
+      );
+      await tester.tap(calendario);
+      await tester.pumpAndSettle();
+      final seletorPeriodo = find.byType(DateRangePickerDialog);
+      expect(seletorPeriodo, findsOneWidget);
+      Navigator.of(tester.element(seletorPeriodo)).pop();
+      await tester.pumpAndSettle();
+      final parcial = tester.widget<Text>(find.text('Entrega parcial'));
+      final aguardando = tester.widget<Text>(find.text('Aguardando entrega'));
+      expect(parcial.style?.color, Colors.blue.shade800);
+      expect(aguardando.style?.color, ClubbarColors.erro);
+      expect(aguardando.style?.fontWeight, FontWeight.w800);
       await tester.tap(find.byType(DropdownButtonFormField<bool>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Conta atual').last);
