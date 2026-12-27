@@ -18,7 +18,6 @@ class LojaCaixaPage extends StatefulWidget {
 
 class _LojaCaixaPageState extends State<LojaCaixaPage> {
   String get _base => '/caixa/lojas/${widget.lojaId}';
-  String? _terminal;
   List<Map> _produtos = [];
   bool _ocupado = true;
 
@@ -43,7 +42,6 @@ class _LojaCaixaPageState extends State<LojaCaixaPage> {
     final dados = await _dados(ApiService.get('$_base/configuracao')) as Map;
     if (!mounted) return;
     setState(() {
-      _terminal = dados['terminal_id']?.toString();
       _produtos = (dados['produtos'] as List).whereType<Map>().toList();
     });
   }
@@ -63,49 +61,6 @@ class _LojaCaixaPageState extends State<LojaCaixaPage> {
       if (mounted) setState(() => _ocupado = false);
     }
   }
-
-  Future<void> _escolherPoint() => _executar(() async {
-    final dados =
-        await _dados(ApiService.get('$_base/terminais-point')) as List;
-    if (!mounted) return;
-    final terminais = dados
-        .whereType<Map>()
-        .where(
-          (t) =>
-              t['operating_mode'] == 'PDV' &&
-              t['store_id'] != null &&
-              t['pos_id'] != null,
-        )
-        .toList();
-    if (terminais.isEmpty) {
-      AppSnackBar.erro(
-        context,
-        'Nenhuma Point em modo PDV foi encontrada na conta da loja.',
-      );
-      return;
-    }
-    final terminal = await showDialog<String>(
-      context: context,
-      builder: (dialog) => SimpleDialog(
-        title: const Text('Point da loja'),
-        children: [
-          for (final item in terminais)
-            ListTile(
-              title: Text('${item['id']}'),
-              subtitle: Text(
-                'Loja MP ${item['store_id']} · Caixa ${item['pos_id']}',
-              ),
-              onTap: () => Navigator.pop(dialog, item['id'].toString()),
-            ),
-        ],
-      ),
-    );
-    if (terminal == null || !mounted) return;
-    await _dados(
-      ApiService.put('$_base/terminal-point', {'terminal_id': terminal}),
-    );
-    await _carregar();
-  });
 
   Future<void> _editarSaldo(Map produto) async {
     var textoSaldo = produto['saldo']?.toString() ?? '';
@@ -170,14 +125,7 @@ class _LojaCaixaPageState extends State<LojaCaixaPage> {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         if (_ocupado) const LinearProgressIndicator(),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Maquininha Point'),
-          subtitle: Text(_terminal ?? 'Selecione um terminal em modo PDV'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _ocupado ? null : _escolherPoint,
-        ),
-        const Divider(),
+        const SizedBox(height: 12),
         Text(
           'Estoque por produto',
           style: Theme.of(context).textTheme.titleMedium,

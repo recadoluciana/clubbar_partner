@@ -14,10 +14,10 @@ void main() {
     testWidgets('menu da Frente de caixa respeita o escopo de $cargo', (
       tester,
     ) async {
-      final podeVincular = cargo == 'ADMIN';
+      final podeConfigurar = cargo == 'ADMIN';
       SharedPreferences.setMockInitialValues({
         'dscargo': cargo,
-        if (!podeVincular) 'loja_id': 8,
+        if (!podeConfigurar) 'loja_id': 8,
       });
       const canal = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -26,26 +26,15 @@ void main() {
       mensageiro.setMockMethodCallHandler(canal, (_) async => 'token-ficticio');
       addTearDown(() => mensageiro.setMockMethodCallHandler(canal, null));
 
-      const terminalOriginal = 'NEWLAND_N950__TESTE3125';
-      const novoTerminal = 'NEWLAND_N950__TESTE4218';
-      var terminalVinculado = terminalOriginal;
-      var vinculos = 0;
       var consultasAoCaixa = 0;
       final cliente = MockClient((request) async {
         final path = request.url.path;
         if (path.startsWith('/caixa/')) {
-          expect(podeVincular, isTrue);
-          expect(path, startsWith('/caixa/lojas/10/'));
+          expect(podeConfigurar, isTrue);
+          expect(path, '/caixa/lojas/10/configuracao');
           consultasAoCaixa++;
         }
-        if (path == '/caixa/lojas/10/terminal-point') {
-          expect(request.method, 'PUT');
-          expect(jsonDecode(request.body), {'terminal_id': novoTerminal});
-          terminalVinculado = novoTerminal;
-          vinculos++;
-        } else {
-          expect(request.method, 'GET');
-        }
+        expect(request.method, 'GET');
         final Object dados = switch (path) {
           '/lojas/organizacoes/1/lojas_todas' => [
             {'loja_id': 10, 'organizacao_id': 1, 'nmloja': 'Oh! Madalena'},
@@ -53,21 +42,7 @@ void main() {
           ],
           '/lojas/10/cancelamento-parceria' ||
           '/lojas/8/cancelamento-parceria' => {},
-          '/caixa/lojas/10/configuracao' => {
-            'terminal_id': terminalVinculado,
-            'produtos': [],
-          },
-          '/caixa/lojas/10/terminais-point' => [
-            {
-              'id': novoTerminal,
-              'operating_mode': 'PDV',
-              'store_id': 'loja-teste',
-              'pos_id': 'caixa-teste',
-            },
-          ],
-          '/caixa/lojas/10/terminal-point' => {
-            'terminal_id': terminalVinculado,
-          },
+          '/caixa/lojas/10/configuracao' => {'produtos': []},
           _ => fail('Rota fora da simulação: $path'),
         };
         return http.Response(
@@ -96,23 +71,16 @@ void main() {
         await tester.tap(find.text('Frente de caixa'));
         await tester.pumpAndSettle();
 
-        if (podeVincular) {
-          expect(find.text(terminalOriginal), findsOneWidget);
-          await tester.tap(find.text('Maquininha Point'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-          await tester.tap(find.text(novoTerminal));
-          await tester.pumpAndSettle();
-          expect(find.text(novoTerminal), findsOneWidget);
-          expect(consultasAoCaixa, 4);
-          expect(vinculos, 1);
+        if (podeConfigurar) {
+          expect(find.text('Estoque por produto'), findsOneWidget);
+          expect(find.text('Maquininha Point'), findsNothing);
+          expect(consultasAoCaixa, 1);
         } else {
           expect(
             find.textContaining('Seu acesso permite apenas consultá-lo'),
             findsOneWidget,
           );
           expect(consultasAoCaixa, 0);
-          expect(vinculos, 0);
         }
       }, () => cliente);
     });
