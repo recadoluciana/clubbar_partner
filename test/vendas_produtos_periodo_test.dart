@@ -16,16 +16,21 @@ void main() {
     tester.view.physicalSize = const Size(375, 850);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues({'loja_id': 10});
+    SharedPreferences.setMockInitialValues({'loja_id': 10, 'dscargo': 'ADMIN'});
     const canal = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
     final mensageiro = tester.binding.defaultBinaryMessenger;
     mensageiro.setMockMethodCallHandler(canal, (_) async => 'token-teste');
     addTearDown(() => mensageiro.setMockMethodCallHandler(canal, null));
 
+    final filtros = <bool>[];
     final cliente = MockClient((request) async {
       expect(request.method, 'GET');
+      final filtrado =
+          request.url.queryParameters['somente_conta_atual'] == 'true';
       if (request.url.path == '/acompanhamento-vendas/vendas-produtos') {
         expect(request.url.queryParameters['loja_id'], '10');
+        expect(request.url.queryParameters['offset'], '0');
+        filtros.add(filtrado);
       }
       final Object dados = switch (request.url.path) {
         '/lojas/organizacoes/1/lojas_todas' => [
@@ -33,9 +38,9 @@ void main() {
         ],
         '/acompanhamento-vendas/vendas-produtos' => {
           'resumo': {
-            'quantidade': 5,
-            'bruto': 63,
-            'liquido': 61.86,
+            'quantidade': filtrado ? 7 : 21,
+            'bruto': filtrado ? 77 : 611.80,
+            'liquido': filtrado ? 75.57 : 587.88,
             'vendas_sem_liquido': 0,
             'pode_ver_liquido': true,
           },
@@ -82,12 +87,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Vendas de produtos no período'), findsOneWidget);
       expect(find.text('Oh! Madalena'), findsOneWidget);
-      expect(find.textContaining('61,86'), findsOneWidget);
+      expect(find.textContaining('587,88'), findsOneWidget);
       expect(find.text('Venda #123'), findsOneWidget);
       expect(find.text('Entrega parcial'), findsOneWidget);
       expect(find.text('Entregue'), findsOneWidget);
       expect(find.text('Aguardando entrega'), findsOneWidget);
       expect(find.textContaining('6,74'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButtonFormField<bool>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Conta atual').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('75,57'), findsOneWidget);
+      expect(find.textContaining('587,88'), findsNothing);
+      expect(filtros, [false, true]);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }, () => cliente);
