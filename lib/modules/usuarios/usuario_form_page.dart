@@ -48,6 +48,7 @@ class _UsuarioFormPageState extends State<UsuarioFormPage> {
   int? _usuarioLogadoId;
 
   bool get editando => widget.usuario != null;
+  bool get _usaIdentificacao => Usuario.usaIdentificacao(_cargoSelecionado);
 
   bool get usuarioPrincipal =>
       editando &&
@@ -90,7 +91,9 @@ class _UsuarioFormPageState extends State<UsuarioFormPage> {
 
     if (usuario != null) {
       _nomeController.text = usuario.nmusuario;
-      _emailController.text = usuario.emailuser;
+      if (!Usuario.usaIdentificacao(usuario.dscargo)) {
+        _emailController.text = usuario.emailuser;
+      }
 
       _lojaIdSelecionada = usuario.lojaId;
 
@@ -337,7 +340,9 @@ class _UsuarioFormPageState extends State<UsuarioFormPage> {
     try {
       final nome = _nomeController.text.trim();
 
-      final email = _emailController.text.trim().toLowerCase();
+      final email = _usaIdentificacao
+          ? null
+          : _emailController.text.trim().toLowerCase();
 
       final senha = _senhaController.text.trim();
 
@@ -606,18 +611,29 @@ class _UsuarioFormPageState extends State<UsuarioFormPage> {
 
                           const SizedBox(height: 14),
 
-                          TextFormField(
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            decoration: _decoracaoCampo(
-                              label: 'E-mail',
-                              icone: Icons.email_outlined,
-                              hint: 'E-mail utilizado para acessar o sistema',
+                          if (_usaIdentificacao)
+                            InputDecorator(
+                              decoration: _decoracaoCampo(
+                                label: 'Identificação',
+                                icone: Icons.badge_outlined,
+                              ),
+                              child: SelectableText(
+                                widget.usuario?.identificacao ?? 'Gerada ao salvar',
+                              ),
+                            )
+                          else
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: _decoracaoCampo(
+                                label: 'E-mail',
+                                icone: Icons.email_outlined,
+                                hint: 'E-mail utilizado para acessar o sistema',
+                              ),
+                              validator: _validarEmail,
                             ),
-                            validator: _validarEmail,
-                          ),
 
                           const SizedBox(height: 14),
 

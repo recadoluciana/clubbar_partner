@@ -266,7 +266,8 @@ class _UsuarioListPageState extends State<UsuarioListPage> {
           usuario.lojaId == null || usuario.lojaId == _lojaSelecionadaId;
       return pertenceAoEstabelecimento &&
           (busca.isEmpty ||
-              normalizarTextoBusca(usuario.nmusuario).contains(busca));
+              normalizarTextoBusca(usuario.nmusuario).contains(busca) ||
+              normalizarTextoBusca(usuario.acesso).contains(busca));
     }).toList();
   }
 
@@ -453,7 +454,7 @@ class _UsuarioListPageState extends State<UsuarioListPage> {
       controller: _buscaController,
       onChanged: _filtrar,
       decoration: InputDecoration(
-        hintText: 'Buscar por nome',
+        hintText: 'Buscar por nome ou acesso',
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: _buscaController.text.isNotEmpty
             ? IconButton(
@@ -628,7 +629,7 @@ class _UsuarioListPageState extends State<UsuarioListPage> {
                     const SizedBox(height: 7),
 
                     Text(
-                      usuario.emailuser,
+                      usuario.acesso,
                       style: const TextStyle(
                         fontSize: 13,
                         color: ClubbarColors.textoSecundario,
